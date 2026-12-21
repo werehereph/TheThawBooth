@@ -2,7 +2,6 @@
 
 **An icebreaker card game that films itself.** Flip a question card, answer out loud on camera, and get a ready-to-share vertical video with your question and handle already on it.
 
-[![Build APK](https://github.com/werehereph/thaw-booth/actions/workflows/build-apk.yml/badge.svg)](https://github.com/werehereph/thaw-booth/actions/workflows/build-apk.yml)
 ![Platform](https://img.shields.io/badge/platform-Android%2010%2B-3DDC84)
 ![Kotlin](https://img.shields.io/badge/Kotlin-CameraX%20%2B%20Media3-7F52FF)
 
