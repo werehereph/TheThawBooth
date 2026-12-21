@@ -206,7 +206,7 @@ class SaveService : Service() {
             if (beauty > 0f) effects.add(BeautyEffect(beauty))
             if (cfg.optBoolean("mirror")) effects.add(ScaleAndRotateTransformation.Builder().setScale(-1f, 1f).build())
             // sideways video in a tall frame: scale it to fit the width, the rest of the frame stays black
-            if (mode == "b") effects.add(Presentation.createForWidthAndHeight(1080, 1920, Presentation.LAYOUT_SCALE_TO_FIT))
+            if (mode == "b") effects.add(androidx.media3.effect.Presentation.createForWidthAndHeight(1080, 1920, androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT))
             effects.add(OverlayEffect(ImmutableList.of<TextureOverlay>(overlay)))
             val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(raw)))
                 .setEffects(Effects(emptyList(), effects)).build()
