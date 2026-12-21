@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
 class VlogRecorder(private val context: Context, private val onSaved: (Int) -> Unit) {
     companion object {
         const val W = 1080; const val H = 1920
-        const val VIDEO_BPS = 8_000_000; const val AUDIO_BPS = 128_000
+        const val VIDEO_BPS = 14_000_000; const val AUDIO_BPS = 128_000
         const val PART_US = 180_000_000L
         const val RATE = 44100
     }

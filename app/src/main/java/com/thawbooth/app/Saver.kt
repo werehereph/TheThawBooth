@@ -17,6 +17,13 @@ import com.google.common.collect.ImmutableList
 import org.json.JSONObject
 import java.io.File
 
+/** Who is on, and which of their cards, for turn number i (all counted from 0). */
+class Turn(i: Int, cards: Int, players: Int, finishFirst: Boolean) {
+    val card = if (finishFirst) i % cards else i / players
+    val player = if (finishFirst) i / cards else i % players
+    fun question(cards: Int, same: Boolean, size: Int) = (if (same) card else player * cards + card).coerceIn(0, size - 1)
+}
+
 object Saver {
     @Volatile var cameraBusy = false
     var listener: ((Int) -> Unit)? = null
@@ -108,6 +115,9 @@ class SaveService : Service() {
             val secs = cfg.optInt("secs", 15)
             val players = cfg.optInt("players", 1).coerceAtLeast(1)
             val buffer = cfg.optInt("buffer").coerceAtLeast(0)
+            val cards = cfg.optInt("cards", qs.size).coerceAtLeast(1)
+            val finishFirst = cfg.optString("order") == "finish"
+            val same = cfg.optBoolean("same", true)
             val r = MediaMetadataRetriever()
             r.setDataSource(raw.path)
             var w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)!!.toInt()
@@ -121,10 +131,10 @@ class SaveService : Service() {
                 override fun getBitmap(presentationTimeUs: Long): Bitmap {
                     val e = presentationTimeUs / 1_000_000.0
                     val slot = (secs + buffer).toDouble()
-                    val total = qs.size * players
+                    val total = cards * players
                     val idx = minOf((e / slot).toInt(), total - 1)
                     val shown = if (e - idx * slot < secs || idx >= total - 1) idx else idx + 1
-                    return frames[(shown / players).coerceIn(0, frames.size - 1)]
+                    return frames[Turn(shown, cards, players, finishFirst).question(cards, same, frames.size)]
                 }
             }
             val effects = ArrayList<Effect>()
@@ -133,7 +143,11 @@ class SaveService : Service() {
             effects.add(OverlayEffect(ImmutableList.of<TextureOverlay>(overlay)))
             val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(raw)))
                 .setEffects(Effects(emptyList(), effects)).build()
-            val t = Transformer.Builder(this).addListener(object : Transformer.Listener {
+            // without this the encoder picks a much lower bitrate and the picture turns soft
+            val encoders = DefaultEncoderFactory.Builder(this)
+                .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(16_000_000).build())
+                .build()
+            val t = Transformer.Builder(this).setEncoderFactory(encoders).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) { store(job, raw, out) }
                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
                     if (beauty > 0f) export(job, false) else store(job, raw, raw)

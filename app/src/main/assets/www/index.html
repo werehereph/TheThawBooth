@@ -226,6 +226,11 @@ body.playing .xbtn{display:flex}
       <div class="hint2" id="cardsHint"></div>
       <span class="lbl" id="bufLbl"></span>
       <div class="seg" id="bufSeg"><button type="button" data-s="0"></button><button type="button" data-s="3">3s</button><button type="button" data-s="5">5s</button><button type="button" data-s="10">10s</button></div>
+      <span class="lbl">Turn order</span>
+      <div class="seg" id="orderSeg"><button type="button" data-s="finish">Finish all cards first</button><button type="button" data-s="turns">Take turns</button></div>
+      <span class="lbl">Questions</span>
+      <div class="seg" id="sameSeg"><button type="button" data-s="1">Same for everyone</button><button type="button" data-s="0">Random for each</button></div>
+      <div class="hint2">Turn order and questions matter when there are 2 or more players.</div>
     </div>
     <div class="group">
       <h3 id="beautyLbl"></h3>
@@ -336,7 +341,7 @@ const EN = {
   ]
 };
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let REC_SECONDS=+LS.get('thaw.secs',15)||15, PLAYERS=+LS.get('thaw.players',1)||1, BUFFER=+LS.get('thaw.buf',0)||0, CARDS=+LS.get('thaw.cards',3)||3, BEAUTY=+LS.get('thaw.beauty',1)||0, rPlayer=1, rBufTimer=0;
+let REC_SECONDS=+LS.get('thaw.secs',15)||15, PLAYERS=+LS.get('thaw.players',1)||1, BUFFER=+LS.get('thaw.buf',0)||0, CARDS=+LS.get('thaw.cards',3)||3, ORDER=LS.get('thaw.order','finish'), SAME=+LS.get('thaw.same',1), BEAUTY=+LS.get('thaw.beauty',1)||0, rPlayer=1, rBufTimer=0;
 const defaults=()=>JSON.parse(JSON.stringify({en:EN}));
 let BANK=LS.get('thaw.q',null)||defaults();
 ['en'].forEach(l=>{BANK[l]=BANK[l]||{};['kids','teens','adults'].forEach(a=>{BANK[l][a]=Array.isArray(BANK[l][a])?BANK[l][a]:[]})});
@@ -346,7 +351,7 @@ const UI = {
       kids:['Kids','Under 12'],teens:['Teens','12 to 17'],adults:['Adults','18 and up'],
       change:'Change language',tap:'Tap to flip',answer:'Answer',pass:'Pass',flip:'Flip',wide:'Wide',fill:'Fill',stop:'Stop and save',cancel:'Cancel',saved:'Saved to your device',again:'Save again',next:'Next card',blocked:'Camera or microphone access was blocked. Allow access in your browser settings, then tap Answer again.',nocam:'Camera is not available here. Open this page over https or in a browser that supports camera access.'},
 };
-Object.assign(UI.en,{otColor:'Question text color',bgColor:'Text background color',bgOpacity:'Background opacity',ovReset:'Reset text colors',ovSample:'This is how your question will look',players:'Players per question',beauty:'Beauty effect',beautyHint:'Smooths skin and adds a soft glow to your saved video. The live camera view does not show it.',bOff:'Off',bLight:'Light',bMed:'Medium',bStrong:'Strong',aiTitle:'Need ideas? Ask ChatGPT',aiHint:'Type a theme, pick who it is for and how many questions. ChatGPT opens with the request ready. Copy its answer and paste it in the box below.',aiTheme:'Theme, e.g. Christmas party',aiAge:'Who is it for?',aiCountLbl:'How many questions?',aiOpen:'Open ChatGPT',aiCopy:'Copy the request only',aiCopied:'Request copied. If ChatGPT does not fill it in, paste it there.',aiNeed:'Type a theme first.',cardsPer:'Cards per video',cardsHint:'Random cards. Every player answers each card, then the video is saved once.',card:'Card',buffer:'Pause between players',none:'None',player:'Player',ready:'Get ready',recTime:'Recording time',questions:'Questions',settings:'Settings',back:'Back',add:'Add',addPh:'Type a new question',del:'Delete',reset:'Reset to the original questions',resetConfirm:'Reset all questions to the originals? Questions you added will be removed.',theme:'Color scheme',footer:'Your handle',footerPh:'@yourhandle',footerHint:'Shown at the bottom of your videos as "Follow @yourhandle". Leave it empty to show nothing.',cats:'My categories',catName:'Category name',catQs:'Questions',catPaste:'Paste your questions, separated by commas',catHint:'Separate the questions with commas (or new lines). A comma inside a question will split it in two.',catSave:'Save category',catUpdate:'Update category',catCancel:'Cancel edit',catEdit:'Edit',catNone:'No categories yet.',catDel:'Delete this category?',catNeed:'Add a category name and at least one question.',catChoose:'Which questions do you want?',general:'General questions',generalDef:'Default',install:'Install app',empty:'No questions here yet. Add some under Questions.',count:'questions'});
+Object.assign(UI.en,{otColor:'Question text color',bgColor:'Text background color',bgOpacity:'Background opacity',ovReset:'Reset text colors',ovSample:'This is how your question will look',players:'Players per question',beauty:'Beauty effect',beautyHint:'Smooths skin and adds a soft glow to your saved video. The live camera view does not show it.',bOff:'Off',bLight:'Light',bMed:'Medium',bStrong:'Strong',aiTitle:'Need ideas? Ask ChatGPT',aiHint:'Type a theme, pick who it is for and how many questions. ChatGPT opens with the request ready. Copy its answer and paste it in the box below.',aiTheme:'Theme, e.g. Christmas party',aiAge:'Who is it for?',aiCountLbl:'How many questions?',aiOpen:'Open ChatGPT',aiCopy:'Copy the request only',aiCopied:'Request copied. If ChatGPT does not fill it in, paste it there.',aiNeed:'Type a theme first.',cardsPer:'Cards per video',cardsHint:'Cards are picked at random. Everything is saved as one video.',card:'Card',buffer:'Pause between players',none:'None',player:'Player',ready:'Get ready',recTime:'Recording time',questions:'Questions',settings:'Settings',back:'Back',add:'Add',addPh:'Type a new question',del:'Delete',reset:'Reset to the original questions',resetConfirm:'Reset all questions to the originals? Questions you added will be removed.',theme:'Color scheme',footer:'Your handle',footerPh:'@yourhandle',footerHint:'Shown at the bottom of your videos as "Follow @yourhandle". Leave it empty to show nothing.',cats:'My categories',catName:'Category name',catQs:'Questions',catPaste:'Paste your questions, separated by commas',catHint:'Separate the questions with commas (or new lines). A comma inside a question will split it in two.',catSave:'Save category',catUpdate:'Update category',catCancel:'Cancel edit',catEdit:'Edit',catNone:'No categories yet.',catDel:'Delete this category?',catNeed:'Add a category name and at least one question.',catChoose:'Which questions do you want?',general:'General questions',generalDef:'Default',install:'Install app',empty:'No questions here yet. Add some under Questions.',count:'questions'});
 const $ = id => document.getElementById(id);
 const card=$('card'), front=$('front'), back=$('back');
 let CATS=LS.get('thaw.cats',[]); if(!Array.isArray(CATS)) CATS=[];
@@ -577,6 +582,12 @@ function setOv(k,v,sliding){ OV[k]=v; LS.set('thaw.overlay',OV); renderOv(slidin
 $('opRng').oninput=e=>setOv('op',+e.target.value);
 $('ovReset').onclick=()=>{ OV=Object.assign({},OV_DEF); LS.set('thaw.overlay',OV); renderOv() };
 showAges('en');
+function renderTurns(){
+  [['orderSeg',ORDER],['sameSeg',String(SAME)]].forEach(([id,v])=>document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===v))));
+}
+document.querySelectorAll('#orderSeg button').forEach(b=>b.onclick=()=>{ORDER=b.dataset.s; LS.set('thaw.order',ORDER); renderTurns()});
+document.querySelectorAll('#sameSeg button').forEach(b=>b.onclick=()=>{SAME=+b.dataset.s; LS.set('thaw.same',SAME); renderTurns()});
+renderTurns();
 /* ---- follow handle: empty on every launch, earlier ones offered in a dropdown ---- */
 const cleanHandle=v=>{ const h=(v||'').replace(/\s+/g,'').replace(/^@+/,''); return h?'@'+h:'' };
 const same=(a,b)=>a.toLowerCase()===b.toLowerCase();
@@ -709,8 +720,15 @@ function openRec(text,pl){
   const u=UI[lang]; rText=text; rPlayer=1; rActive=true;
   const cs=getComputedStyle(document.body);
   const others=shuffle((srcCat?srcCat.qs:BANK[lang][age]).filter(x=>x!==text)).slice(0,Math.max(0,CARDS-1));
-  const qs=[text].concat(others);
-  window.ThawNative.record(JSON.stringify({q:text,qs:qs,cardWord:u.card,beauty:BEAUTY,secs:REC_SECONDS,players:PLAYERS,buffer:BUFFER,playerWord:u.player,ready:u.ready,textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,accent:cs.getPropertyValue('--accent').trim(),on:cs.getPropertyValue('--on').trim(),flip:u.flip,stop:u.stop,cancel:u.cancel,footer:followText(),saving:'Saving your video...'}));
+  const cards=others.length+1;   /* a small category can give fewer cards than chosen */
+  let qs=[text].concat(others);
+  if(!SAME&&PLAYERS>1){
+    /* each player gets their own cards; repeat only when the category runs out */
+    const pool=(srcCat?srcCat.qs:BANK[lang][age]);
+    let more=shuffle(pool.filter(x=>qs.indexOf(x)<0));
+    while(qs.length<cards*PLAYERS){ if(!more.length) more=shuffle(pool); qs.push(more.shift()) }
+  }
+  window.ThawNative.record(JSON.stringify({q:text,qs:qs,cards:cards,order:ORDER,same:!!SAME,cardWord:u.card,beauty:BEAUTY,secs:REC_SECONDS,players:PLAYERS,buffer:BUFFER,playerWord:u.player,ready:u.ready,textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,accent:cs.getPropertyValue('--accent').trim(),on:cs.getPropertyValue('--on').trim(),flip:u.flip,stop:u.stop,cancel:u.cancel,footer:followText(),saving:'Saving your video...'}));
 }
 window.__nativeDone=ok=>{
   if(!rActive) return;

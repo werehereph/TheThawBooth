@@ -98,6 +98,8 @@ class CameraActivity : ComponentActivity() {
     private var question = ""
     private var questions: List<String> = listOf("")
     private var cards = 1
+    private var finishFirst = true
+    private var same = true
     private var beauty = 0f
     private var cardWord = "Card"
     private lateinit var qView: TextView
@@ -131,8 +133,9 @@ class CameraActivity : ComponentActivity() {
     }
 
     private fun labelFor(shown: Int, answering: Boolean): String {
-        val card = shown / players + 1
-        val player = shown % players + 1
+        val turn = Turn(shown, cards, players, finishFirst)
+        val card = turn.card + 1
+        val player = turn.player + 1
         val parts = ArrayList<String>()
         if (cards > 1) parts.add("$cardWord $card/$cards")
         if (players > 1) parts.add("$playerWord $player/$players")
@@ -154,12 +157,13 @@ class CameraActivity : ComponentActivity() {
             // large notice in the middle of the screen during a pause (not part of the saved video)
             readyView.visibility = if (ph.answering) View.GONE else View.VISIBLE
             if (!ph.answering) {
-                val card = "$cardWord ${ph.shown / players + 1}"
-                val next = if (players > 1) "$playerWord ${ph.shown % players + 1}" else card
+                val card = "$cardWord ${turn.card + 1}"
+                val next = if (players > 1) "$playerWord ${turn.player + 1}" else card
                 val info = if (cards <= 1) "" else if (players > 1) "$card of $cards" else "of $cards"
                 readyView.show(next, info, s, (ph.left / bufferSecs.coerceAtLeast(1)).toFloat())
             }
-            val qi = (ph.shown / players).coerceIn(0, questions.size - 1)
+            val turn = Turn(ph.shown, cards, players, finishFirst)
+            val qi = turn.question(cards, same, questions.size)
             if (qView.text.toString() != questions[qi]) qView.text = questions[qi]
             handler.postDelayed(this, 200)
         }
@@ -191,7 +195,9 @@ class CameraActivity : ComponentActivity() {
         question = cfg.optString("q")
         val arr = cfg.optJSONArray("qs")
         questions = if (arr != null && arr.length() > 0) (0 until arr.length()).map { arr.optString(it) } else listOf(question)
-        cards = questions.size
+        cards = cfg.optInt("cards", questions.size).coerceAtLeast(1)
+        finishFirst = cfg.optString("order") == "finish"
+        same = cfg.optBoolean("same", true)
         cardWord = cfg.optString("cardWord", "Card")
         beauty = when (cfg.optInt("beauty", 0)) { 1 -> 0.4f; 2 -> 0.7f; 3 -> 1.0f; else -> 0f }
         footer = cfg.optString("footer").trim()
@@ -295,6 +301,7 @@ class CameraActivity : ComponentActivity() {
         val p = provider ?: return
         p.unbindAll()
         val recorder = Recorder.Builder()
+            .setTargetVideoEncodingBitRate(20_000_000)   // high, because this take is encoded again with the text
             .setQualitySelector(
                 QualitySelector.fromOrderedList(
                     listOf(Quality.FHD, Quality.HD, Quality.SD),
