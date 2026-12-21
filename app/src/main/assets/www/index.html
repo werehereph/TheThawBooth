@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>The Thaw Booth</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#e9f2f7">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+@font-face{font-family:'Poppins';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/poppins-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Poppins';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/poppins-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Poppins';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/poppins-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Poppins';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/poppins-latin-700-normal.woff2) format('woff2')}
+:root{
+  --ink:#16223b; --frost:#e9f2f7; --paper:#fffdf8;
+  --kids:#ffc83d; --teens:#8b5cf6; --adults:#1fa89a; --onK:#16223b; --onT:#fff; --onA:#fff;
+  --accent:var(--kids); --on:var(--onK);
+  --ot:#ffffff; --obg:rgba(0,0,0,.4);
+  --head:'Poppins','Trebuchet MS',system-ui,sans-serif; --body:'Poppins',system-ui,sans-serif;
+}
+body[data-age=kids]{--accent:var(--kids);--on:var(--onK)}
+body[data-age=teens]{--accent:var(--teens);--on:var(--onT)}
+body[data-age=adults]{--accent:var(--adults);--on:var(--onA)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--frost);color:var(--ink);font-family:var(--body);overflow:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%}
+/* sits above any injected badge (e.g. Netlify): max z-index, plus the browser top layer when supported */
+#app{position:fixed;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;overflow:hidden;z-index:2147483647;background:var(--frost);color:var(--ink)}
+#rotate{display:none;position:absolute;inset:0;z-index:50;background:#16223b;color:#fff;align-items:center;justify-content:center;text-align:center;padding:24px;font:500 1.4rem/1.3 var(--head)}
+@media (orientation:landscape) and (max-height:520px){#rotate{display:flex}}
+button{font-family:inherit}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.card:focus,.card:focus-visible{outline:none}
+
+/* Options screen */
+#menu{height:100%;display:flex;flex-direction:column;justify-content:safe center;max-width:460px;margin:0 auto;padding:24px 20px;overflow:auto}
+h1{font-family:var(--head);font-size:2.8rem;line-height:1;margin:0 0 8px;letter-spacing:-.5px}
+.sub{margin:0 0 28px;opacity:.8;max-width:32ch}
+.opt{display:block;width:100%;text-align:left;margin-bottom:14px;padding:18px 20px;border:3px solid var(--ink);border-radius:20px;background:var(--c);color:var(--oc);box-shadow:6px 6px 0 var(--ink);cursor:pointer;transition:transform .12s,box-shadow .12s}
+.opt:active{transform:translate(4px,4px);box-shadow:2px 2px 0 var(--ink)}
+.opt b{font:700 1.6rem var(--head);display:block}
+.opt span{font-size:.95rem}
+.opt[data-age=kids]{--c:var(--kids);--oc:var(--onK)}
+.opt[data-age=teens]{--c:var(--teens);--oc:var(--onT)}
+.opt[data-age=adults]{--c:var(--adults);--oc:var(--onA)}
+
+/* Full-screen cards */
+#play{display:none;position:fixed;inset:0;background:var(--frost);padding:calc(env(safe-area-inset-top,0px) + 14px) 14px calc(env(safe-area-inset-bottom,0px) + 14px)}
+body.playing #menu{display:none}
+body.playing #play{display:block}
+.scene{height:100%;perspective:1600px}
+.card{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,1.2,.5,1);cursor:pointer}
+.card.flipped{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:30px;border:0;background:var(--accent);color:var(--on);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:36px 28px;overflow:hidden}
+.face.back{transform:rotateY(180deg)}
+.q{font-family:var(--head);font-weight:600;font-size:clamp(1.5rem,6vw,2.5rem);line-height:1.3;margin:0;max-width:20ch;text-wrap:balance}
+.cover .mark{font:700 clamp(6rem,30vw,12rem)/1 var(--head)}
+.cover p{font-weight:700;font-size:1.2rem;margin:8px 0 0}
+[hidden]{display:none!important}
+.links{display:flex;gap:22px;justify-content:center;margin-top:6px}
+.seg{display:flex;gap:6px;margin:8px 0 12px;flex-wrap:wrap}
+.seg button{flex:1;min-width:70px;font:600 .85rem var(--body);padding:10px 6px;border:2px solid var(--ink);border-radius:12px;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--frost)}
+#aiBox{background:var(--paper);border:2px solid var(--ink);border-radius:16px;padding:12px 14px;margin:6px 0 16px}
+#qlist,#clist{list-style:none;margin:8px 0;padding:0}
+.qitem{display:flex;gap:10px;align-items:flex-start;background:var(--paper);border:2px solid var(--ink);border-radius:14px;padding:10px 12px;margin-bottom:8px;font-size:.9rem}
+.qitem span{flex:1;line-height:1.4}
+.qitem button{border:0;background:none;color:var(--ink);font-size:1.1rem;cursor:pointer;padding:2px 6px}
+.addrow{display:flex;gap:8px;margin-top:10px;align-items:stretch}
+.field{width:100%;font:500 .95rem var(--body);padding:10px 12px;border-radius:12px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);resize:none}
+.mini{font:700 .95rem var(--body);padding:10px 16px;border-radius:12px;border:2px solid var(--ink);background:var(--accent);color:var(--on);cursor:pointer}
+.sw{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
+.sw button{width:36px;height:36px;border-radius:50%;border:2px solid var(--ink);cursor:pointer;padding:0}
+.sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
+.rng{-webkit-appearance:none;appearance:none;width:100%;height:14px;border-radius:99px;border:2px solid var(--ink);margin:8px 0;background:var(--paper)}
+.rng::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
+.rng.hue{background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+#ovPrev{margin:8px 0;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,#9bb7c9,#e8d3b8 50%,#4a5568);padding:0 0 40px}
+#ovText{padding:12px 16px;text-align:center;font:600 1.1rem/1.35 var(--head);color:var(--ot);background:var(--obg)}
+h2.pt{font:700 1.4rem var(--head);margin:0 0 4px}
+.hint2{font-size:.8rem;opacity:.7;margin:4px 0 14px}
+.lbl{font-weight:700;font-size:.9rem;margin-top:10px;display:block}
+.qwrap{flex:1;width:100%;min-height:0;display:flex;align-items:center;justify-content:center}
+.acts{flex:none;width:100%;display:flex;justify-content:center;gap:10px;margin-top:16px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 4px);z-index:2}
+.act{font:700 .95rem var(--body);padding:9px 20px;border-radius:99px;border:2px solid var(--on);cursor:pointer}
+.act.a{background:var(--on);color:var(--accent)}
+.act.p{background:transparent;color:var(--on)}
+#rec{position:fixed;inset:0;z-index:10;background:#000}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#16223b}
+#cam.mir{transform:scaleX(-1)}
+#rq{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 64px);padding:14px 20px;text-align:center;font:600 clamp(1.1rem,4.8vw,1.7rem)/1.35 var(--head);background:var(--obg);color:var(--ot);pointer-events:none}
+#prog{position:absolute;top:0;left:0;height:6px;width:0;background:var(--accent)}
+.rbar{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);display:flex;flex-direction:column;align-items:center;gap:12px;color:#fff}
+.rtime{font:700 2.4rem var(--head);background:#16223b;padding:2px 22px;border-radius:99px}
+.rrow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.rbtn{font:700 .9rem var(--body);padding:10px 14px;border-radius:99px;border:2px solid #fff;background:#16223b;color:#fff;cursor:pointer}
+.rbtn.main{background:var(--accent);color:var(--on);border-color:var(--accent)}
+#rmsg{position:absolute;left:20px;right:20px;top:50%;transform:translateY(-50%);text-align:center;color:#fff;font-size:1.1rem;background:#16223b;padding:16px;border-radius:16px}
+#rdone{position:absolute;inset:0;background:var(--frost);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:var(--ink);text-align:center;padding:24px}
+.dx{position:absolute;top:calc(env(safe-area-inset-top,0px) + 22px);right:18px;width:42px;height:42px;border-radius:50%;border:2px solid var(--ink);background:transparent;color:var(--ink);font:700 1.1rem/1 var(--body);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+#plSeg button{min-width:0}
+#rbuf{position:absolute;inset:0;background:#16223bd9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;text-align:center;padding:24px}
+#rbuf p{font:600 1.3rem var(--head);margin:0}
+#rbufN{font:700 6rem/1 var(--head)}
+.rplayer{font:700 .95rem var(--body);background:#16223b;color:#fff;padding:4px 16px;border-radius:99px}
+#rdone p{font:600 1.8rem var(--head);margin:0}
+.opt.lang{--c:var(--paper);--oc:var(--ink)}
+.linkbtn{border:0;background:none;color:var(--ink);font-weight:700;font-size:1rem;text-decoration:underline;padding:10px 0;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.card{transition:none}}
+.xbtn{display:none;position:fixed;z-index:30;top:calc(env(safe-area-inset-top,0px) + 22px);right:18px;width:32px;height:32px;border-radius:50%;border:2px solid #fff;background:rgba(22,34,59,.6);color:#fff;font:700 1rem/1 var(--body);align-items:center;justify-content:center;padding:0;cursor:pointer}
+body.playing .xbtn{display:flex}
+#rec:not([hidden]) ~ .xbtn{display:none}
+.group{background:var(--paper);border-radius:18px;padding:4px 14px 12px;margin:12px 0}
+.group h3{font:700 1.05rem var(--head);margin:12px 0 6px}
+.group .seg button{min-width:44px}
+#topBack{position:fixed;z-index:5;top:calc(env(safe-area-inset-top,0px) + 14px);right:14px;font:700 .9rem var(--body);padding:8px 16px;border-radius:99px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
+#topBack[hidden],body.playing #topBack{display:none}
+#menu h1{padding-right:90px}
+</style>
+</head>
+<body data-age="kids">
+
+<div id="app">
+<div id="rotate"><p>Rotate your phone to portrait</p></div>
+<main id="menu">
+  <button id="topBack" type="button" hidden>&larr; Back</button>
+  <h1>The Thaw Booth</h1>
+  <div id="stepAge">
+    <p class="sub" id="ageSub"></p>
+    <button class="opt" data-age="kids"><b id="tKids"></b><span id="dKids"></span></button>
+    <button class="opt" data-age="teens"><b id="tTeens"></b><span id="dTeens"></span></button>
+    <button class="opt" data-age="adults"><b id="tAdults"></b><span id="dAdults"></span></button>
+    <button class="opt" id="goV" type="button" hidden style="--c:var(--paper);--oc:var(--ink)"><b>Vlogger mode</b><span>Record non-stop with your own text</span></button>
+  </div>
+  <div id="stepCat" hidden>
+    <p class="sub" id="catSub"></p>
+    <div id="catList"></div>
+    <button class="linkbtn" id="catBack" type="button"></button>
+  </div>
+  <div class="links" id="menuLinks"><button class="linkbtn" id="goQ" type="button"></button><button class="linkbtn" id="goS" type="button"></button></div>
+
+  <section id="panelV" hidden>
+    <h2 class="pt">Vlogger mode</h2>
+    <label class="lbl" for="vText">Text on top of the video</label>
+    <textarea class="field" id="vText" rows="3" maxlength="120"></textarea>
+    <label class="lbl" for="vHandle">Follow handle</label>
+    <input class="field" id="vHandle" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@yourname">
+    <div class="hint2">Saves a new part every 3 minutes while you keep recording. Text colors are in Settings.</div>
+    <button class="mini" id="vOpen" type="button">Open camera</button><br>
+    <button class="linkbtn" id="vBack" type="button">Back</button>
+  </section>
+
+  <section id="panelQ" hidden>
+    <h2 class="pt" id="qTitle"></h2>
+    <div class="seg" id="qAge"><button type="button" data-v="kids"></button><button type="button" data-v="teens"></button><button type="button" data-v="adults"></button></div>
+    <button class="mini" id="goC" type="button"></button>
+    <div class="hint2" id="qcount"></div>
+    <ul id="qlist"></ul>
+    <div class="addrow"><textarea class="field" id="qnew" rows="2" maxlength="200"></textarea><button class="mini" id="qadd" type="button"></button></div>
+    <button class="linkbtn" id="qreset" type="button"></button><br>
+    <button class="linkbtn" id="qback" type="button"></button>
+  </section>
+
+  <section id="panelC" hidden>
+    <h2 class="pt" id="cTitle"></h2>
+    <span class="lbl" id="aiAgeLbl"></span>
+    <div class="seg" id="aiAge"><button type="button" data-v="kids"></button><button type="button" data-v="teens"></button><button type="button" data-v="adults"></button></div>
+    <div class="hint2">This category shows only for this group.</div>
+    <div id="aiBox">
+      <span class="lbl" id="aiTitle" style="margin-top:0"></span>
+      <div class="hint2" id="aiHint"></div>
+      <input class="field" id="aiTheme" maxlength="60" autocomplete="off">
+      <span class="lbl">Question language</span>
+      <div class="seg" id="aiLang"><button type="button" data-v="English">English</button><button type="button" data-v="Filipino">Filipino</button></div>
+      <span class="lbl" id="aiCountLbl"></span>
+      <div class="seg" id="aiCount"><button type="button" data-s="10">10</button><button type="button" data-s="15">15</button><button type="button" data-s="20">20</button><button type="button" data-s="30">30</button></div>
+      <button class="mini" id="aiOpen" type="button"></button> <button class="linkbtn" id="aiCopy" type="button"></button>
+      <div class="hint2" id="aiMsg"></div>
+    </div>
+    <ul id="clist"></ul>
+    <span class="lbl" id="cNameLbl"></span>
+    <input class="field" id="cName" maxlength="40" autocomplete="off">
+    <span class="lbl" id="cQLbl"></span>
+    <textarea class="field" id="cQs" rows="6"></textarea>
+    <div class="hint2" id="cHint"></div>
+    <button class="mini" id="cSave" type="button"></button> <button class="linkbtn" id="cCancel" type="button" hidden></button><br>
+    <button class="linkbtn" id="cBack" type="button"></button>
+  </section>
+
+  <section id="panelS" hidden>
+    <h2 class="pt" id="sTitle"></h2>
+    <div class="group">
+      <h3>Text on video</h3>
+      <div id="ovPrev" aria-hidden="true"><div id="ovText"></div></div>
+      <span class="lbl" id="otLbl"></span>
+      <div class="sw" id="otSw"></div>
+      <input class="rng hue" id="otHue" type="range" min="0" max="359">
+      <input class="rng" id="otLit" type="range" min="0" max="100">
+      <span class="lbl" id="bgLbl"></span>
+      <div class="sw" id="bgSw"></div>
+      <input class="rng hue" id="bgHue" type="range" min="0" max="359">
+      <input class="rng" id="bgLit" type="range" min="0" max="100">
+      <span class="lbl" id="opLbl"></span>
+      <input class="rng" id="opRng" type="range" min="0" max="100" step="5">
+      <button class="linkbtn" id="ovReset" type="button"></button>
+      <label class="lbl" for="footerIn" id="footerLbl"></label>
+      <input class="field" id="footerIn" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <div class="hint2" id="footerHint"></div>
+    </div>
+    <div class="group">
+      <h3>Recording</h3>
+      <span class="lbl" id="timeLbl"></span>
+      <div class="seg" id="timeSeg"><button type="button" data-s="15">15s</button><button type="button" data-s="30">30s</button><button type="button" data-s="45">45s</button><button type="button" data-s="60">1 min</button></div>
+      <span class="lbl" id="plLbl"></span>
+      <div class="seg" id="plSeg"><button type="button" data-s="1">1</button><button type="button" data-s="2">2</button><button type="button" data-s="3">3</button><button type="button" data-s="4">4</button><button type="button" data-s="5">5</button></div>
+      <span class="lbl" id="cardsLbl"></span>
+      <div class="seg" id="cardSeg"><button type="button" data-s="1">1</button><button type="button" data-s="2">2</button><button type="button" data-s="3">3</button><button type="button" data-s="4">4</button><button type="button" data-s="5">5</button></div>
+      <div class="hint2" id="cardsHint"></div>
+      <span class="lbl" id="bufLbl"></span>
+      <div class="seg" id="bufSeg"><button type="button" data-s="0"></button><button type="button" data-s="3">3s</button><button type="button" data-s="5">5s</button><button type="button" data-s="10">10s</button></div>
+    </div>
+    <div class="group">
+      <h3 id="beautyLbl"></h3>
+      <div class="seg" id="beautySeg"><button type="button" data-s="0"></button><button type="button" data-s="1"></button><button type="button" data-s="2"></button><button type="button" data-s="3"></button></div>
+      <div class="hint2" id="beautyHint"></div>
+    </div>
+    <button class="mini" id="install" type="button" hidden></button><br>
+    <button class="linkbtn" id="sback" type="button"></button>
+  </section>
+</main>
+
+<section id="play" aria-label="Question cards">
+  <div class="scene">
+    <div class="card" id="card" role="button" tabindex="0" aria-label="Tap to flip to the next card">
+      <div class="face front" id="front"></div>
+      <div class="face back" id="back"></div>
+    </div>
+  </div>
+</section>
+
+<section id="rec" hidden aria-label="Answer on camera">
+  <video id="cam" playsinline muted autoplay></video>
+  <div id="rq"></div>
+  <div id="prog"></div>
+  <div class="rbar" id="rbar" hidden>
+    <div class="rplayer" id="rplayer" hidden></div>
+    <div class="rtime" id="rtime">0:15</div>
+    <div class="rrow"><button class="rbtn" id="rcancel" type="button"></button><button class="rbtn" id="rflip" type="button"></button><button class="rbtn main" id="rstop" type="button"></button></div>
+  </div>
+  <div id="rmsg" hidden></div>
+  <div id="rbuf" hidden><p id="rbufT"></p><div id="rbufN"></div><button class="rbtn" id="rbufC" type="button"></button></div>
+  <div id="rdone" hidden>
+    <button class="dx" id="rdx" type="button" aria-label="Close">&#10005;</button>
+    <p id="rsaved"></p>
+    <div class="rrow"><button class="rbtn main" id="rnext" type="button"></button></div>
+  </div>
+</section>
+<button class="xbtn" id="xbtn" type="button" aria-label="Exit">&#10005;</button>
+</div>
+
+<script>
+const EN = {
+  kids: [
+    "If you could have any animal as a pet, what would it be and what would you name it?",
+    "What is your favorite thing to eat for dessert?",
+    "If you could fly for one day, where would you go?",
+    "What superpower would you pick and why?",
+    "What is the funniest thing that ever happened to you?",
+    "If you could be any animal, which one would you be?",
+    "What is your favorite game to play with friends?",
+    "If you had a magic wand, what is the first thing you would do?",
+    "What is the silliest dance move you know? Show us!",
+    "Who is your favorite cartoon or movie character, and why?",
+    "If you could build a treehouse, what would be inside?",
+    "What makes you laugh the most?",
+    "What is something you are really good at?",
+    "If you could talk to any animal, which one and what would you ask?",
+    "What is your favorite color, and what things do you love that are that color?",
+    "If you could invent a new ice cream flavor, what would be in it?",
+    "What is the best present you ever got?",
+    "Would you rather live in a castle or a spaceship?",
+    "What is something kind you did for someone lately?",
+    "If you were the boss of school for a day, what would you change?"
+  ],
+  teens: [
+    "What song is stuck in your head right now?",
+    "What is a small thing that instantly makes your day better?",
+    "If you could master any skill overnight, what would it be?",
+    "What is a hot take you have that people usually disagree with?",
+    "What show or game could you talk about for an hour?",
+    "What is the most useless talent you have?",
+    "If you could swap lives with someone for a day, who would it be?",
+    "What is one app you could never delete?",
+    "What is something you wish adults understood about your generation?",
+    "What is your go-to comfort food?",
+    "Describe your perfect weekend in three sentences.",
+    "What is the best piece of advice a friend has given you?",
+    "If your life had a soundtrack, what is track one?",
+    "What is a goal you have that feels a little scary?",
+    "What is the most embarrassing thing you can laugh about now?",
+    "What would you do with a free day and an unlimited budget?",
+    "What is something you changed your mind about recently?",
+    "Which fictional world would you move to?",
+    "What is a green flag you look for in a friend?",
+    "If you could ask your future self one question, what would it be?"
+  ],
+  adults: [
+    "What is something you learned recently that surprised you?",
+    "What is a small habit that changed your life for the better?",
+    "If you could have dinner with anyone, living or not, who and why?",
+    "What did you want to be when you were ten, and how close are you?",
+    "What is the best trip you have taken, and what made it great?",
+    "What is something you are proud of that you rarely talk about?",
+    "What is a book, film, or album that shaped who you are?",
+    "What does a perfect Sunday look like for you?",
+    "What is the kindest thing a stranger has done for you?",
+    "If money did not matter, how would you spend your days?",
+    "What is a skill you wish you had started earlier?",
+    "What is a risk you took that paid off?",
+    "What is the best advice you ever ignored?",
+    "Which family tradition would you pass on?",
+    "What is something that always makes you laugh?",
+    "What would your younger self think of your life now?",
+    "What smell or taste takes you straight back to childhood?",
+    "What is one thing you would like to be known for?",
+    "Who has influenced you most, and what did they teach you?",
+    "What is something you are curious about right now?"
+  ]
+};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let REC_SECONDS=+LS.get('thaw.secs',15)||15, PLAYERS=+LS.get('thaw.players',3)||3, BUFFER=+LS.get('thaw.buf',3)||0, CARDS=+LS.get('thaw.cards',1)||1, BEAUTY=+LS.get('thaw.beauty',1)||0, rPlayer=1, rBufTimer=0;
+const defaults=()=>JSON.parse(JSON.stringify({en:EN}));
+let BANK=LS.get('thaw.q',null)||defaults();
+['en'].forEach(l=>{BANK[l]=BANK[l]||{};['kids','teens','adults'].forEach(a=>{BANK[l][a]=Array.isArray(BANK[l][a])?BANK[l][a]:[]})});
+const saveQ=()=>LS.set('thaw.q',BANK);
+const UI = {
+  en:{sub:'Pick who is playing. Then flip cards and answer out loud.',
+      kids:['Kids','Under 12'],teens:['Teens','12 to 17'],adults:['Adults','18 and up'],
+      change:'Change language',tap:'Tap to flip',answer:'Answer',pass:'Pass',flip:'Flip',wide:'Wide',fill:'Fill',stop:'Stop and save',cancel:'Cancel',saved:'Saved to your device',again:'Save again',next:'Next card',blocked:'Camera or microphone access was blocked. Allow access in your browser settings, then tap Answer again.',nocam:'Camera is not available here. Open this page over https or in a browser that supports camera access.'},
+};
+Object.assign(UI.en,{otColor:'Question text color',bgColor:'Text background color',bgOpacity:'Background opacity',ovReset:'Reset text colors',ovSample:'This is how your question will look',players:'Players per question',beauty:'Beauty effect',beautyHint:'Smooths skin and adds a soft glow to your saved video. The live camera view does not show it.',bOff:'Off',bLight:'Light',bMed:'Medium',bStrong:'Strong',aiTitle:'Need ideas? Ask ChatGPT',aiHint:'Type a theme, pick who it is for and how many questions. ChatGPT opens with the request ready. Copy its answer and paste it in the box below.',aiTheme:'Theme, e.g. Christmas party',aiAge:'Who is it for?',aiCountLbl:'How many questions?',aiOpen:'Open ChatGPT',aiCopy:'Copy the request only',aiCopied:'Request copied. If ChatGPT does not fill it in, paste it there.',aiNeed:'Type a theme first.',cardsPer:'Cards per video',cardsHint:'Random cards. Every player answers each card, then the video is saved once.',card:'Card',buffer:'Pause between players',none:'None',player:'Player',ready:'Get ready',recTime:'Recording time',questions:'Questions',settings:'Settings',back:'Back',add:'Add',addPh:'Type a new question',del:'Delete',reset:'Reset to the original questions',resetConfirm:'Reset all questions to the originals? Questions you added will be removed.',theme:'Color scheme',footer:'Your handle',footerPh:'@yourhandle',footerHint:'Shown at the bottom of your videos as "Follow @yourhandle". Leave it empty to show nothing.',cats:'My categories',catName:'Category name',catQs:'Questions',catPaste:'Paste your questions, separated by commas',catHint:'Separate the questions with commas (or new lines). A comma inside a question will split it in two.',catSave:'Save category',catUpdate:'Update category',catCancel:'Cancel edit',catEdit:'Edit',catNone:'No categories yet.',catDel:'Delete this category?',catNeed:'Add a category name and at least one question.',catChoose:'Which questions do you want?',general:'General questions',generalDef:'Default',install:'Install app',empty:'No questions here yet. Add some under Questions.',count:'questions'});
+const $ = id => document.getElementById(id);
+const card=$('card'), front=$('front'), back=$('back');
+let CATS=LS.get('thaw.cats',[]); if(!Array.isArray(CATS)) CATS=[];
+let srcCat=null, pendingAge='kids', editCat=null;
+let lang='en', footerText=LS.get('thaw.footer',''), age='kids', deck=[], idx=0, flipped=false, playing=false;
+
+const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]} return a };
+function setQuestion(face, text){
+  const u=UI[lang];
+  face.innerHTML = '<div class="qwrap"><p class="q"></p></div><div class="acts"><button type="button" class="act a"></button><button type="button" class="act p"></button></div>';
+  face.querySelector('.q').textContent = text;
+  const a=face.querySelector('.a'), p=face.querySelector('.p');
+  a.textContent=u.answer; p.textContent=u.pass;
+  [a,p].forEach(b=>{b.addEventListener('keydown',e=>e.stopPropagation())});
+  a.addEventListener('click',e=>{e.stopPropagation();openRec(text)});
+  p.addEventListener('click',e=>{e.stopPropagation();nextCard()});
+}
+
+function showAges(l){
+  lang=l; const u=UI[l];
+  document.documentElement.lang='en';
+  $('ageSub').textContent=u.sub;
+  [['Kids','kids'],['Teens','teens'],['Adults','adults']].forEach(([k,a])=>{$('t'+k).textContent=u[a][0];$('d'+k).textContent=u[a][1]});
+  labels(); show('stepAge');
+}
+function start(a){
+  const pool=srcCat?srcCat.qs:BANK[lang][a];
+  if(!pool.length){ alert(UI[lang].empty); return }
+  age=a; document.body.dataset.age=a; document.body.classList.add('playing'); playing=true;
+  deck=shuffle(pool); idx=0; flipped=false;
+  card.style.transition='none'; card.classList.remove('flipped'); void card.offsetWidth; card.style.transition='';
+  front.className='face front cover';
+  front.innerHTML='<div class="mark">?</div><p></p>'; front.querySelector('p').textContent=UI[lang].tap;
+  back.className='face back'; back.innerHTML='';
+  history.pushState({play:1},'');
+  try{ if(screen.orientation&&screen.orientation.lock) screen.orientation.lock('portrait').catch(()=>{}) }catch(e){}
+}
+function leave(){
+  if(!playing) return; playing=false; cancelRec();
+  try{ if(screen.orientation&&screen.orientation.unlock) screen.orientation.unlock() }catch(e){}
+  document.body.classList.remove('playing');
+}
+function nextCard(){
+  if(idx>=deck.length){ deck=shuffle(srcCat?srcCat.qs:BANK[lang][age]); idx=0 }
+  const text=deck[idx++];
+  const hidden = flipped ? front : back;   // fill the face that is out of sight, then flip to it
+  hidden.classList.remove('cover');
+  setQuestion(hidden, text);
+  flipped=!flipped; card.classList.toggle('flipped',flipped);
+}
+card.addEventListener('click',nextCard);
+card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();nextCard()}else if(e.key==='Escape'){history.back()}});
+document.querySelectorAll('#stepAge .opt').forEach(b=>b.onclick=()=>{
+  pendingAge=b.dataset.age;
+  if(CATS.some(c=>!c.age||c.age===pendingAge)){ renderCat(); show('stepCat') }       /* ask: general questions (default) or one of my categories */
+  else { srcCat=null; start(pendingAge); card.focus() }
+});
+function renderCat(){
+  const u=UI[lang], box=$('catList'); box.innerHTML=''; $('catSub').textContent=u.catChoose; $('catBack').textContent=u.back;
+  const mk=(title,sub,cat)=>{
+    const b=document.createElement('button'); b.type='button'; b.className='opt'; b.dataset.age=pendingAge;
+    const t=document.createElement('b'); t.textContent=title; const sp=document.createElement('span'); sp.textContent=sub;
+    b.append(t,sp); b.onclick=()=>{ srcCat=cat; start(pendingAge); card.focus() }; box.appendChild(b);
+  };
+  mk(u.general,u.generalDef+' - '+u[pendingAge][0],null);
+  CATS.filter(c=>!c.age||c.age===pendingAge).forEach(c=>mk(c.name,c.qs.length+' '+u.count,c));
+}
+$('catBack').onclick=()=>show('stepAge');
+window.addEventListener('popstate',leave);
+
+/* ---- menu panels: questions manager + settings ---- */
+const PANELS=['stepAge','stepCat','panelQ','panelC','panelS','panelV'];
+let lastStep='stepAge', mq={lang:lang,age:'kids'};
+let current='stepAge';
+function show(id){
+  PANELS.forEach(p=>$(p).hidden=p!==id);
+  $('topBack').hidden=id==='stepAge'; current=id;
+  $('menuLinks').hidden=(id==='panelQ'||id==='panelS'||id==='panelC'||id==='panelV');
+  $('menu').scrollTop=0;
+}
+function labels(){
+  const u=UI[lang];
+  $('goQ').textContent=u.questions; $('goS').textContent=u.settings;
+  $('qTitle').textContent=u.questions; $('sTitle').textContent=u.settings;
+  $('qadd').textContent=u.add; $('qnew').placeholder=u.addPh; $('qreset').textContent=u.reset;
+  $('qback').textContent=u.back; $('sback').textContent=u.back;
+  $('otLbl').textContent=u.otColor; $('bgLbl').textContent=u.bgColor; $('ovReset').textContent=u.ovReset; $('ovText').textContent=u.ovSample; renderOv(); $('timeLbl').textContent=u.recTime; $('plLbl').textContent=u.players; $('bufLbl').textContent=u.buffer; $('beautyLbl').textContent=u.beauty; $('beautyHint').textContent=u.beautyHint; ['bOff','bLight','bMed','bStrong'].forEach((k,i)=>{document.querySelector('#beautySeg [data-s="'+i+'"]').textContent=u[k]}); $('cardsLbl').textContent=u.cardsPer; $('cardsHint').textContent=u.cardsHint; document.querySelector('#bufSeg [data-s="0"]').textContent=u.none; $('footerLbl').textContent=u.footer; $('footerIn').placeholder=u.footerPh; $('footerHint').textContent=u.footerHint; $('install').textContent=u.install;
+  document.querySelectorAll('#qAge button').forEach(b=>b.textContent=u[b.dataset.v][0]);
+  $('goC').textContent=u.cats; $('cTitle').textContent=u.cats; $('cNameLbl').textContent=u.catName; $('cQLbl').textContent=u.catPaste; $('cHint').textContent=u.catHint; $('cBack').textContent=u.back; $('cCancel').textContent=u.catCancel;
+  $('aiTitle').textContent=u.aiTitle; $('aiHint').textContent=u.aiHint; $('aiTheme').placeholder=u.aiTheme; $('aiAgeLbl').textContent=u.aiAge; $('aiCountLbl').textContent=u.aiCountLbl; $('aiOpen').textContent=u.aiOpen; $('aiCopy').textContent=u.aiCopy;
+  document.querySelectorAll('#aiAge button').forEach(b=>b.textContent=u[b.dataset.v][0]);
+  renderQ(); renderC(); renderAI();
+}
+function renderQ(){
+  const u=UI[lang];
+  document.querySelectorAll('#qAge button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===mq.age));
+  const list=BANK[mq.lang][mq.age], ul=$('qlist'); ul.innerHTML='';
+  list.forEach((q,i)=>{
+    const li=document.createElement('li'); li.className='qitem';
+    const sp=document.createElement('span'); sp.textContent=q;
+    const b=document.createElement('button'); b.type='button'; b.textContent='\u2715'; b.setAttribute('aria-label',u.del);
+    b.onclick=()=>{BANK[mq.lang][mq.age].splice(i,1); saveQ(); renderQ()};
+    li.append(sp,b); ul.appendChild(li);
+  });
+  $('qcount').textContent=list.length+' '+u.count;
+}
+/* ---- helper: build a ready-made request for ChatGPT ---- */
+let ai={age:'kids',n:10,lang:'English'};
+function renderAI(){
+  document.querySelectorAll('#aiLang button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===ai.lang)));
+  document.querySelectorAll('#aiAge button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===ai.age)));
+  document.querySelectorAll('#aiCount button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.s===ai.n)));
+}
+document.querySelectorAll('#aiAge button').forEach(b=>b.onclick=()=>{ai.age=b.dataset.v; renderAI()});
+document.querySelectorAll('#aiLang button').forEach(b=>b.onclick=()=>{ai.lang=b.dataset.v; renderAI()});
+document.querySelectorAll('#aiCount button').forEach(b=>b.onclick=()=>{ai.n=+b.dataset.s; renderAI()});
+function aiPrompt(){
+  const theme=$('aiTheme').value.trim();
+  const who={kids:'kids (under 12)',teens:'teenagers (12 to 17)',adults:'adults (18 and up)'}[ai.age];
+  return 'Write '+ai.n+' fun icebreaker questions about "'+theme+'" for '+who+'. Language: '+ai.lang+'. '+
+    'Reply with ONLY the questions in one single line, separated by commas. No numbering, no bullets, no extra text. '+
+    'Every question must end with a question mark, and do not use any comma inside a question.';
+}
+function aiReady(){
+  if(!$('aiTheme').value.trim()){ alert(UI[lang].aiNeed); $('aiTheme').focus(); return false }
+  if(!$('cName').value.trim()&&!editCat) $('cName').value=$('aiTheme').value.trim();   /* handy: theme becomes the category name */
+  return true;
+}
+function copyText(t){ try{ if(window.ThawNative&&window.ThawNative.copyText) window.ThawNative.copyText(t); else navigator.clipboard.writeText(t) }catch(e){} }
+$('aiOpen').onclick=()=>{
+  if(!aiReady()) return;
+  const p=aiPrompt(), url='https://chatgpt.com/?q='+encodeURIComponent(p);
+  copyText(p); $('aiMsg').textContent=UI[lang].aiCopied;
+  if(window.ThawNative&&window.ThawNative.openUrl) window.ThawNative.openUrl(url); else window.open(url,'_blank','noopener');
+};
+$('aiCopy').onclick=()=>{ if(!aiReady()) return; copyText(aiPrompt()); $('aiMsg').textContent=UI[lang].aiCopied };
+const saveC=()=>LS.set('thaw.cats',CATS);
+const parseQs=t=>t.split(/[,\n\uFF0C]/).map(x=>x.trim()).filter(Boolean);
+function resetCForm(){ editCat=null; $('cName').value=''; $('cQs').value=''; renderC() }
+function renderC(){
+  const u=UI[lang], ul=$('clist'); ul.innerHTML='';
+  if(!CATS.length){ const li=document.createElement('li'); li.className='hint2'; li.textContent=u.catNone; ul.appendChild(li) }
+  CATS.forEach(c=>{
+    const li=document.createElement('li'); li.className='qitem';
+    const sp=document.createElement('span'); sp.textContent=c.name+' ('+c.qs.length+')';
+    const ed=document.createElement('button'); ed.type='button'; ed.textContent=u.catEdit; ed.style.cssText='font-size:.85rem;font-weight:700;text-decoration:underline';
+    ed.onclick=()=>{ if(c.age){ai.age=c.age; renderAI()} editCat=c.id; $('cName').value=c.name; $('cQs').value=c.qs.join(',\n'); renderC(); $('cName').focus() };
+    const del=document.createElement('button'); del.type='button'; del.textContent='\u2715'; del.setAttribute('aria-label',u.del);
+    del.onclick=()=>{ if(!confirm(u.catDel)) return; CATS=CATS.filter(x=>x.id!==c.id); if(srcCat&&srcCat.id===c.id) srcCat=null; saveC(); if(editCat===c.id){ resetCForm() } else renderC() };
+    li.append(sp,ed,del); ul.appendChild(li);
+  });
+  $('cSave').textContent=editCat?u.catUpdate:u.catSave; $('cCancel').hidden=!editCat;
+}
+$('cSave').onclick=()=>{
+  const name=$('cName').value.trim(), qs=parseQs($('cQs').value);
+  if(!name||!qs.length){ alert(UI[lang].catNeed); return }
+  const c=editCat&&CATS.find(x=>x.id===editCat);
+  if(c){ c.name=name; c.qs=qs; c.age=ai.age } else CATS.push({id:Date.now().toString(36),name,qs,age:ai.age});
+  saveC(); resetCForm();
+};
+$('cCancel').onclick=resetCForm;
+$('goC').onclick=()=>{ show('panelC'); renderC() };
+$('cBack').onclick=()=>show('panelQ');
+document.querySelectorAll('#qAge button').forEach(b=>b.onclick=()=>{mq.age=b.dataset.v; renderQ()});
+$('qadd').onclick=()=>{
+  const t=$('qnew').value.trim(); if(!t) return;
+  BANK[mq.lang][mq.age].unshift(t); saveQ(); $('qnew').value=''; renderQ();
+};
+$('qreset').onclick=()=>{ if(confirm(UI[lang].resetConfirm)){ BANK=defaults(); saveQ(); renderQ() } };
+$('goQ').onclick=()=>{mq.lang=lang; show('panelQ'); renderQ()};
+function renderTime(){ document.querySelectorAll('#timeSeg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.s===REC_SECONDS))) }
+document.querySelectorAll('#timeSeg button').forEach(b=>b.onclick=()=>{REC_SECONDS=+b.dataset.s; LS.set('thaw.secs',REC_SECONDS); renderTime()});
+renderTime();
+function renderSegs(){
+  document.querySelectorAll('#plSeg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.s===PLAYERS)));
+  document.querySelectorAll('#bufSeg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.s===BUFFER)));
+  document.querySelectorAll('#cardSeg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.s===CARDS)));
+  document.querySelectorAll('#beautySeg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.s===BEAUTY)));
+}
+document.querySelectorAll('#plSeg button').forEach(b=>b.onclick=()=>{PLAYERS=+b.dataset.s; LS.set('thaw.players',PLAYERS); renderSegs()});
+document.querySelectorAll('#beautySeg button').forEach(b=>b.onclick=()=>{BEAUTY=+b.dataset.s; LS.set('thaw.beauty',BEAUTY); renderSegs()});
+document.querySelectorAll('#cardSeg button').forEach(b=>b.onclick=()=>{CARDS=+b.dataset.s; LS.set('thaw.cards',CARDS); renderSegs()});
+document.querySelectorAll('#bufSeg button').forEach(b=>b.onclick=()=>{BUFFER=+b.dataset.s; LS.set('thaw.buf',BUFFER); renderSegs()});
+renderSegs();
+$('goS').onclick=()=>show('panelS');
+$('qback').onclick=$('sback').onclick=()=>show(lastStep);
+$('footerIn').value=footerText;
+const followText=()=>{ const h=(footerText||'').replace(/\s+/g,'').replace(/^@+/,''); return h?('Follow @'+h):'' };
+$('footerIn').addEventListener('input',e=>{footerText=e.target.value.trim(); LS.set('thaw.footer',footerText)});
+/* ---- question overlay colors: white text on see-through black by default ---- */
+const OV_DEF={ot:'#ffffff',bg:'#000000',op:40};
+const SWATCHES=['#ffffff','#000000','#ffc83d','#ff5c8a','#8b5cf6','#3b82f6','#1fa89a'];
+let OV=Object.assign({},OV_DEF,LS.get('thaw.overlay',null)||{});
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function hsl2hex(h,s,l){
+  const f=n=>{const k=(n+h/30)%12, c=l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1)); return Math.round(c*255).toString(16).padStart(2,'0')};
+  return '#'+f(0)+f(8)+f(4);
+}
+function hueLit(hex){
+  const [r,g,b]=rgb(hex).map(v=>v/255), mx=Math.max(r,g,b), mn=Math.min(r,g,b), d=mx-mn;
+  let h=0; if(d) h=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;
+  return [Math.round(h*60)%360, Math.round((mx+mn)*50)];
+}
+function renderOv(sliding){
+  const root=document.documentElement.style;
+  root.setProperty('--ot',OV.ot);
+  root.setProperty('--obg','rgba('+rgb(OV.bg).join(',')+','+OV.op/100+')');
+  ['ot','bg'].forEach(k=>{
+    const [h,l]=hueLit(OV[k]);
+    if(sliding!==k){ $(k+'Hue').value=h; $(k+'Lit').value=l }
+    $(k+'Lit').style.background='linear-gradient(90deg,#000,'+hsl2hex(+$(k+'Hue').value,.9,.5)+',#fff)';
+    document.querySelectorAll('#'+k+'Sw button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===OV[k])));
+  });
+  $('opRng').value=OV.op; $('opLbl').textContent=UI[lang].bgOpacity+': '+OV.op+'%';
+}
+function setOv(k,v,sliding){ OV[k]=v; LS.set('thaw.overlay',OV); renderOv(sliding) }
+['ot','bg'].forEach(k=>{
+  SWATCHES.forEach(c=>{
+    const b=document.createElement('button'); b.type='button'; b.dataset.c=c; b.style.background=c; b.setAttribute('aria-label',c);
+    b.onclick=()=>setOv(k,c); $(k+'Sw').appendChild(b);
+  });
+  $(k+'Hue').oninput=()=>{
+    /* black and white have no hue, so move lightness to the middle to make the hue visible */
+    const l=+$(k+'Lit').value; if(l<15||l>85) $(k+'Lit').value=50;
+    setOv(k,hsl2hex(+$(k+'Hue').value,.9,$(k+'Lit').value/100),k);
+  };
+  $(k+'Lit').oninput=()=>setOv(k,hsl2hex(+$(k+'Hue').value,.9,$(k+'Lit').value/100),k);
+});
+$('opRng').oninput=e=>setOv('op',+e.target.value);
+$('ovReset').onclick=()=>{ OV=Object.assign({},OV_DEF); LS.set('thaw.overlay',OV); renderOv() };
+showAges('en');
+function goBack(){ show(current==='panelC'?'panelQ':'stepAge') }
+$('topBack').onclick=goBack;
+/* Android back gesture: go one screen back; false means we are already on the first screen */
+window.__back=()=>{
+  if(!$('rec').hidden){ NATIVE?closeRec():cancelRec(); return true }
+  if(playing){ history.back(); return true }
+  if(current!=='stepAge'){ goBack(); return true }
+  return false;
+};
+if(window.ThawNative){
+  Object.assign(UI.en,{saved:'Done! Your video is saving in the background.'});
+  $('goV').hidden=false;
+}
+$('goV').onclick=()=>{ $('vText').value=LS.get('thaw.vtext',''); $('vHandle').value=footerText; show('panelV') };
+$('vBack').onclick=()=>show('stepAge');
+$('vOpen').onclick=()=>{
+  LS.set('thaw.vtext',$('vText').value);
+  footerText=$('vHandle').value.trim(); LS.set('thaw.footer',footerText); $('footerIn').value=footerText;
+  window.ThawNative.vlog(JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op}));
+};
+const toast=document.createElement('div');
+toast.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:2147483647;background:#16223b;color:#fff;padding:6px 16px;border-radius:99px;font-size:.8rem;pointer-events:none';
+toast.hidden=true; document.body.appendChild(toast);
+let wasSaving=false;
+window.__saving=n=>{
+  clearTimeout(toast.t);
+  if(n>0){ wasSaving=true; toast.textContent='Saving video'+(n>1?'s ('+n+')':'')+'...'; toast.hidden=false }
+  else if(wasSaving){ wasSaving=false; toast.textContent='Saved to gallery'; toast.hidden=false; toast.t=setTimeout(()=>toast.hidden=true,3000) }
+};
+
+/* ---- installable PWA ---- */
+if('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+let installEvt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault(); installEvt=e; $('install').hidden=false});
+$('install').onclick=async()=>{ if(!installEvt) return; installEvt.prompt(); try{await installEvt.userChoice}catch(e){} installEvt=null; $('install').hidden=true };
+window.addEventListener('appinstalled',()=>{$('install').hidden=true});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+(function(){ const app=$('app'); try{ if(app.showPopover){ app.setAttribute('popover','manual'); app.showPopover(); } }catch(e){} })();
+
+/* ---- Answer on camera: 1 minute, question baked into the video ---- */
+let rMirror=false, rActive=false, rStream=null, rRec=null, rChunks=[], rTimer=0, rStart=0, rText='', rBlob=null, rExt='webm', facing='user';
+const cam=$('cam');
+async function setZoom1(t){   /* widest view the camera allows */
+  try{ const c=t.getCapabilities&&t.getCapabilities(); if(c&&c.zoom){ await t.applyConstraints({advanced:[{zoom:c.zoom.min}]}) } }catch(e){}
+}
+function rMsg(t){const m=$('rmsg'); m.hidden=!t; m.textContent=t||''}
+function fail(msg){ rMsg(msg); $('rbar').hidden=false; $('rtime').hidden=true; $('rstop').hidden=true; $('rflip').hidden=true }
+function stopAll(){
+  clearInterval(rTimer);
+  if(rStream){rStream.getTracks().forEach(t=>t.stop()); rStream=null}
+  cam.srcObject=null;
+}
+async function startTake(){
+  const u=UI[lang];
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){ fail(u.nocam); return }
+  try{
+    rStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1080},height:{ideal:1920},frameRate:{ideal:30}},audio:true});
+  }catch(e){ fail(u.blocked); return }
+  if(!rActive){ stopAll(); return }
+  $('rtime').hidden=false; $('rstop').hidden=false; $('rflip').hidden=false;
+  const vt=rStream.getVideoTracks()[0];
+  cam.srcObject=rStream; try{await cam.play()}catch(e){}
+  await setZoom1(vt);
+  let sel=true; try{ sel=(vt.getSettings().facingMode||'user')!=='environment' }catch(e){}
+  rMirror=sel; cam.classList.toggle('mir',rMirror);   /* mirror the preview only, the saved video is untouched */
+  const types=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/mp4;codecs=avc1,mp4a.40.2','video/webm','video/mp4'];
+  const mime=types.find(t=>MediaRecorder.isTypeSupported(t))||'';
+  rChunks=[];
+  try{ rRec=new MediaRecorder(rStream,Object.assign({videoBitsPerSecond:8000000,audioBitsPerSecond:128000},mime?{mimeType:mime}:{})) }
+  catch(e){ try{ rRec=new MediaRecorder(rStream) }catch(e2){ stopAll(); fail(u.nocam); return } }
+  rExt=(rRec.mimeType||mime).includes('mp4')?'mp4':'webm';
+  rRec.ondataavailable=e=>{if(e.data&&e.data.size)rChunks.push(e.data)};
+  rRec.onstop=finishRec; rRec.start(1000);   /* the raw camera feed is recorded directly: no canvas, no lag */
+  rStart=Date.now(); $('rbar').hidden=false; tick();
+  rTimer=setInterval(tick,200);
+}
+async function flipCam(){      /* switches camera and starts this take over */
+  if(!rStream||!rRec) return;
+  facing=facing==='user'?'environment':'user';
+  rRec.onstop=null; try{ if(rRec.state==='recording') rRec.stop() }catch(e){}; rRec=null;
+  stopAll(); $('prog').style.width='0'; await startTake();
+}
+function openRecWeb(text,pl){
+  const u=UI[lang]; rActive=true; rText=text; rBlob=null; rPlayer=pl||1; facing='user';
+  $('rbuf').hidden=true; $('rplayer').hidden=PLAYERS<2; $('rplayer').textContent=u.player+' '+rPlayer+'/'+PLAYERS;
+  $('rec').hidden=false; $('rdone').hidden=true; $('rbar').hidden=true; rMsg('');
+  $('rq').textContent=text; $('rq').hidden=false;
+  $('rcancel').textContent=u.cancel; $('rflip').textContent=u.flip; $('rstop').textContent=u.stop; $('rsaved').textContent=u.saved; $('rnext').textContent=u.next;
+  $('rtime').textContent=Math.floor(REC_SECONDS/60)+':'+String(REC_SECONDS%60).padStart(2,'0');
+  $('prog').style.width='0';
+  return startTake();
+}
+/* Android app: recording is done by the native CameraX screen (window.ThawNative is injected by the app) */
+const NATIVE=!!window.ThawNative;
+function openRec(text,pl){
+  if(!NATIVE) return openRecWeb(text,pl);
+  /* one continuous session: every player answers in turn, and the video is saved once at the end */
+  const u=UI[lang]; rText=text; rPlayer=1; rActive=true;
+  const cs=getComputedStyle(document.body);
+  const others=shuffle((srcCat?srcCat.qs:BANK[lang][age]).filter(x=>x!==text)).slice(0,Math.max(0,CARDS-1));
+  const qs=[text].concat(others);
+  window.ThawNative.record(JSON.stringify({q:text,qs:qs,cardWord:u.card,beauty:BEAUTY,secs:REC_SECONDS,players:PLAYERS,buffer:BUFFER,playerWord:u.player,ready:u.ready,textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,accent:cs.getPropertyValue('--accent').trim(),on:cs.getPropertyValue('--on').trim(),flip:u.flip,stop:u.stop,cancel:u.cancel,footer:followText(),saving:'Saving your video...'}));
+}
+window.__nativeDone=ok=>{
+  if(!rActive) return;
+  const u=UI[lang];
+  $('rec').hidden=false; $('rdone').hidden=true; $('rbar').hidden=true; $('rq').hidden=true; rMsg('');
+  $('rsaved').textContent=u.saved; $('rnext').textContent=u.next;
+  if(!ok){ closeRec(); return }
+  $('rdone').hidden=false;
+};
+function tick(){
+  const el=(Date.now()-rStart)/1000, left=Math.max(0,REC_SECONDS-el), s=Math.ceil(left);
+  $('rtime').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  $('prog').style.width=Math.min(100,el/REC_SECONDS*100)+'%';
+  if(left<=0) stopRec();
+}
+function stopRec(){ if(rRec&&rRec.state==='recording') rRec.stop() }
+function saveClip(){
+  if(!rBlob) return;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(rBlob);
+  a.download='thaw-answer-'+Date.now()+(PLAYERS>1?'-player'+rPlayer:'')+'.'+rExt; document.body.appendChild(a); a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+}
+function finishRec(){
+  stopAll();
+  rBlob=new Blob(rChunks,{type:(rRec&&rRec.mimeType)||'video/webm'});
+  $('rbar').hidden=true; $('rq').hidden=true;
+  saveClip();
+  if(rPlayer<PLAYERS){ nextPlayer() } else { $('rdone').hidden=false }
+}
+function nextPlayer(){
+  const n=rPlayer+1, u=UI[lang];
+  if(BUFFER<=0){ openRec(rText,n); return }
+  let left=BUFFER;
+  $('rbufT').textContent=u.ready+' - '+u.player+' '+n+'/'+PLAYERS; $('rbufC').textContent=u.cancel;
+  $('rbufN').textContent=left; $('rbuf').hidden=false;
+  clearInterval(rBufTimer);
+  rBufTimer=setInterval(()=>{
+    left--;
+    if(left>0){ $('rbufN').textContent=left; return }
+    clearInterval(rBufTimer); openRec(rText,n);
+  },1000);
+}
+function closeRec(){ clearInterval(rBufTimer); $('rbuf').hidden=true; $('rec').hidden=true; rActive=false; rBlob=null; rMsg('') }
+function cancelRec(){
+  if(rRec){rRec.onstop=null; if(rRec.state==='recording') try{rRec.stop()}catch(e){}; rRec=null}
+  stopAll(); closeRec();
+}
+$('rstop').onclick=stopRec;
+$('rflip').onclick=flipCam;
+$('rcancel').onclick=cancelRec; $('rbufC').onclick=cancelRec;
+$('rnext').onclick=()=>{ closeRec(); nextCard() };
+$('rdx').onclick=()=>{ closeRec(); leave(); try{history.back()}catch(e){}; show('stepAge') };   /* X on the saved screen: back to the start */
+$('xbtn').onclick=()=>history.back();
+</script>
+</body>
+</html>

@@ -1,0 +1,358 @@
+package com.thawbooth.app
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ContentValues
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.FallbackStrategy
+import androidx.camera.video.FileOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import androidx.annotation.OptIn
+import androidx.media3.common.Effect
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.OverlaySettings
+import androidx.media3.effect.ScaleAndRotateTransformation
+import androidx.media3.effect.TextureOverlay
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
+import com.google.common.collect.ImmutableList
+import java.io.File
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Records one player's answer with the device camera through CameraX (hardware video encoder, up to 1080p).
+ * The question is shown on top of the live preview. The video is saved to Movies/ThawBooth.
+ */
+class CameraActivity : ComponentActivity() {
+
+    private lateinit var previewView: PreviewView
+    private lateinit var timerView: TextView
+    private lateinit var cancelBtn: Button
+    private lateinit var flipBtn: Button
+    private lateinit var stopBtn: Button
+
+    private var provider: ProcessCameraProvider? = null
+    private var videoCapture: VideoCapture<Recorder>? = null
+    private var recording: Recording? = null
+
+    private var useFront = true
+    private var discard = false
+    private var restart = false
+    private var startMs = 0L
+    private var secs = 15
+    private var players = 1
+    private var bufferSecs = 0
+    private var playerWord = "Player"
+    private var readyWord = "Get ready"
+    private var tag = ""
+    private var question = ""
+    private var questions: List<String> = listOf("")
+    private var cards = 1
+    private var beauty = 0f
+    private var cardWord = "Card"
+    private lateinit var qView: TextView
+    private var footer = ""
+    private var onColorInt = Color.parseColor("#16223B")
+    private var textColor = Color.WHITE
+    private var textBg = Color.argb(102, 0, 0, 0)
+    private var recordedFront = true
+    private var playerView: TextView? = null
+    private lateinit var pillDark: GradientDrawable
+    private lateinit var pillAccent: GradientDrawable
+
+    private fun loadFont(path: String): Typeface =
+        try { Typeface.createFromAsset(assets, path) } catch (e: Exception) { Typeface.DEFAULT_BOLD }
+    private val fontSemi by lazy { loadFont("fonts/Poppins-SemiBold.ttf") }
+    private val fontBold by lazy { loadFont("fonts/Poppins-Bold.ttf") }
+    private val handler = Handler(Looper.getMainLooper())
+
+    /** Where the session is at time e (seconds): which card/player is shown, whether they answer or get ready. */
+    private class Phase(val shown: Int, val answering: Boolean, val left: Double)
+
+    private fun phaseAt(e: Double): Phase {
+        val slotLen = (secs + bufferSecs).toDouble()
+        val total = cards * players
+        val idx = Math.min((e / slotLen).toInt(), total - 1)
+        val inSlot = e - idx * slotLen
+        val answering = inSlot < secs || idx >= total - 1
+        val left = if (answering) secs - inSlot else slotLen - inSlot
+        return Phase(if (answering) idx else idx + 1, answering, left)
+    }
+
+    private fun labelFor(shown: Int, answering: Boolean): String {
+        val card = shown / players + 1
+        val player = shown % players + 1
+        val parts = ArrayList<String>()
+        if (cards > 1) parts.add("$cardWord $card/$cards")
+        if (players > 1) parts.add("$playerWord $player/$players")
+        val base = parts.joinToString(" - ")
+        return if (answering) base else "$readyWord - $base"
+    }
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            val ph = phaseAt((SystemClock.elapsedRealtime() - startMs) / 1000.0)
+            val s = Math.ceil(ph.left).toInt().coerceAtLeast(0)
+            timerView.text = String.format(Locale.US, "%d:%02d", s / 60, s % 60)
+            if (ph.answering) {
+                timerView.background = pillDark; timerView.setTextColor(Color.WHITE)
+            } else {
+                timerView.background = pillAccent; timerView.setTextColor(onColorInt)
+            }
+            playerView?.text = labelFor(ph.shown, ph.answering)
+            val qi = (ph.shown / players).coerceIn(0, questions.size - 1)
+            if (qView.text.toString() != questions[qi]) qView.text = questions[qi]
+            handler.postDelayed(this, 200)
+        }
+    }
+
+    private val permLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+            if (r.values.all { it }) startCamera() else quit(false)
+        }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun col(s: String, def: Int) = try { Color.parseColor(s) } catch (e: Exception) { def }
+    private fun pill(color: Int, stroke: Int = Color.TRANSPARENT) = GradientDrawable().apply {
+        setColor(color); cornerRadius = dp(40).toFloat(); setStroke(dp(2), stroke)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Saver.cameraBusy = true
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        val cfg = JSONObject(intent.getStringExtra("cfg") ?: "{}")
+        secs = cfg.optInt("secs", 15)
+        players = cfg.optInt("players", 1).coerceAtLeast(1)
+        bufferSecs = cfg.optInt("buffer", 0).coerceAtLeast(0)
+        playerWord = cfg.optString("playerWord", "Player")
+        readyWord = cfg.optString("ready", "Get ready")
+        tag = cfg.optString("tag", "")
+        question = cfg.optString("q")
+        val arr = cfg.optJSONArray("qs")
+        questions = if (arr != null && arr.length() > 0) (0 until arr.length()).map { arr.optString(it) } else listOf(question)
+        cards = questions.size
+        if (cards > 1 && bufferSecs < 3) bufferSecs = 3   // a few seconds to read the next card
+        cardWord = cfg.optString("cardWord", "Card")
+        beauty = when (cfg.optInt("beauty", 0)) { 1 -> 0.4f; 2 -> 0.7f; 3 -> 1.0f; else -> 0f }
+        footer = cfg.optString("footer").trim()
+        val accent = col(cfg.optString("accent"), Color.parseColor("#FFC83D"))
+        val onColor = col(cfg.optString("on"), Color.parseColor("#16223B"))
+        val dark = Color.parseColor("#16223B")
+        onColorInt = onColor
+        pillDark = pill(dark); pillAccent = pill(accent)
+        textColor = col(cfg.optString("textColor"), Color.WHITE)
+        val bgAlpha = cfg.optInt("bgOpacity", 40).coerceIn(0, 100) * 255 / 100
+        textBg = ColorUtils.setAlphaComponent(col(cfg.optString("bgColor"), Color.BLACK), bgAlpha)
+
+        val root = FrameLayout(this)
+        root.setBackgroundColor(Color.BLACK)
+        previewView = PreviewView(this).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
+        root.addView(previewView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        // question box on screen (it is also burned into the saved video after recording)
+        val sbId = resources.getIdentifier("status_bar_height", "dimen", "android")
+        val statusH = if (sbId > 0) resources.getDimensionPixelSize(sbId) else dp(24)
+        qView = TextView(this).apply {
+            text = questions[0]
+            textSize = 20f
+            typeface = fontSemi
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            setPadding(dp(20), statusH + dp(10), dp(20), dp(14))
+            background = GradientDrawable().apply { setColor(textBg) }
+        }
+        root.addView(qView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+
+        // bottom bar: player label, countdown, buttons
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        if (players > 1 || cards > 1) {
+            playerView = TextView(this).apply {
+                text = labelFor(0, true); textSize = 14f; setTextColor(Color.WHITE)
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding(dp(16), dp(4), dp(16), dp(4)); background = pill(dark)
+            }
+            bar.addView(playerView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
+        }
+        timerView = TextView(this).apply {
+            textSize = 34f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(dp(24), dp(2), dp(24), dp(2)); background = pillDark
+            text = String.format(Locale.US, "%d:%02d", secs / 60, secs % 60)
+        }
+        bar.addView(timerView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        fun btn(label: String, bg: Int, fg: Int, stroke: Int) = Button(this).apply {
+            text = label; isAllCaps = false; setTextColor(fg); textSize = 15f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            background = pill(bg, stroke); minHeight = 0; minimumHeight = 0
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+        }
+        cancelBtn = btn(cfg.optString("cancel", "Cancel"), dark, Color.WHITE, Color.WHITE)
+        flipBtn = btn(cfg.optString("flip", "Flip"), dark, Color.WHITE, Color.WHITE)
+        stopBtn = btn(cfg.optString("stop", "Stop and save"), accent, onColor, accent)
+        val lp = { LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(4); marginEnd = dp(4) } }
+        row.addView(cancelBtn, lp()); row.addView(flipBtn, lp()); row.addView(stopBtn, lp())
+        bar.addView(row)
+        root.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply { bottomMargin = dp(24) })
+        setContentView(root)
+
+        stopBtn.setOnClickListener { setButtons(false); recording?.stop() }
+        cancelBtn.setOnClickListener { cancelTake() }
+        flipBtn.setOnClickListener { setButtons(false); discard = true; restart = true; recording?.stop() }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { cancelTake() }
+        })
+
+        val needed = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+        if (needed.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }) startCamera()
+        else permLauncher.launch(needed)
+    }
+
+    private fun setButtons(on: Boolean) { cancelBtn.isEnabled = on; flipBtn.isEnabled = on; stopBtn.isEnabled = on }
+
+    private fun cancelTake() {
+        discard = true; restart = false
+        val r = recording
+        if (r != null) { setButtons(false); r.stop() } else quit(false)
+    }
+
+    private fun quit(ok: Boolean) {
+        Saver.cameraBusy = false
+        handler.removeCallbacks(ticker)
+        setResult(if (ok) Activity.RESULT_OK else Activity.RESULT_CANCELED)
+        finish()
+    }
+
+    private fun startCamera() {
+        val f = ProcessCameraProvider.getInstance(this)
+        f.addListener({ provider = f.get(); bind() }, ContextCompat.getMainExecutor(this))
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun bind() {
+        val p = provider ?: return
+        p.unbindAll()
+        val recorder = Recorder.Builder()
+            .setQualitySelector(
+                QualitySelector.fromOrderedList(
+                    listOf(Quality.FHD, Quality.HD, Quality.SD),
+                    FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)
+                )
+            ).build()
+        val vc = VideoCapture.withOutput(recorder)
+        videoCapture = vc
+        val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+        val selector = if (useFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+        try {
+            p.bindToLifecycle(this, selector, preview, vc)
+        } catch (e: Exception) {
+            if (useFront) { useFront = false; bind() } else quit(false)   // no front camera: try the back one
+            return
+        }
+        startRecording()
+    }
+
+    private val rawFile get() = File(cacheDir, "take-raw.mp4")
+    private val outFile get() = File(cacheDir, "take-out.mp4")
+
+    @SuppressLint("MissingPermission")
+    private fun startRecording() {
+        val vc = videoCapture ?: return
+        discard = false; restart = false
+        recordedFront = useFront
+        rawFile.delete(); outFile.delete()
+        val options = FileOutputOptions.Builder(rawFile)
+            .setDurationLimitMillis((cards * players * secs + (cards * players - 1) * bufferSecs) * 1000L)
+            .build()
+        recording = vc.output.prepareRecording(this, options)
+            .withAudioEnabled()
+            .start(ContextCompat.getMainExecutor(this)) { ev ->
+                if (ev is VideoRecordEvent.Start) {
+                    startMs = SystemClock.elapsedRealtime()
+                    handler.removeCallbacks(ticker); handler.post(ticker)
+                    setButtons(true)
+                } else if (ev is VideoRecordEvent.Finalize) {
+                    handler.removeCallbacks(ticker)
+                    onFinalized(ev)
+                }
+            }
+    }
+
+    private fun onFinalized(ev: VideoRecordEvent.Finalize) {
+        recording = null
+        if (discard) {
+            rawFile.delete()
+            discard = false
+            if (restart) { restart = false; useFront = !useFront; bind() } else quit(false)
+            return
+        }
+        val ok = !ev.hasError() || ev.error == VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED
+        if (!ok || !rawFile.exists() || rawFile.length() == 0L) { rawFile.delete(); quit(false); return }
+        Saver.add(this, rawFile, intent.getStringExtra("cfg") ?: "{}", recordedFront, tag)
+        quit(true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        Saver.cameraBusy = false
+        // leaving the screen mid-take (home button, phone call): drop the take
+        if (recording != null) { discard = true; restart = false; recording?.stop() }
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(ticker)
+        super.onDestroy()
+    }
+}
