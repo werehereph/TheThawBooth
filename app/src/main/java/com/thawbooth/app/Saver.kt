@@ -107,8 +107,7 @@ class SaveService : Service() {
             val qs = if (arr != null && arr.length() > 0) (0 until arr.length()).map { arr.optString(it) } else listOf(cfg.optString("q"))
             val secs = cfg.optInt("secs", 15)
             val players = cfg.optInt("players", 1).coerceAtLeast(1)
-            var buffer = cfg.optInt("buffer").coerceAtLeast(0)
-            if (qs.size > 1 && buffer < 3) buffer = 3
+            val buffer = cfg.optInt("buffer").coerceAtLeast(0)
             val r = MediaMetadataRetriever()
             r.setDataSource(raw.path)
             var w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)!!.toInt()

@@ -120,6 +120,10 @@ body.playing .xbtn{display:flex}
 #topBack{position:fixed;z-index:5;top:calc(env(safe-area-inset-top,0px) + 14px);right:14px;font:700 .9rem var(--body);padding:8px 16px;border-radius:99px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
 #topBack[hidden],body.playing #topBack{display:none}
 #menu h1{padding-right:90px}
+.hlist{background:var(--paper);border:2px solid var(--ink);border-radius:12px;margin-top:4px;max-height:200px;overflow-y:auto}
+.hrow{display:flex;align-items:center}
+.hrow button{border:0;background:none;color:var(--ink);font:600 .95rem var(--body);padding:11px 14px;cursor:pointer}
+.hrow button:first-child{flex:1;text-align:left}
 </style>
 </head>
 <body data-age="kids">
@@ -332,7 +336,7 @@ const EN = {
   ]
 };
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let REC_SECONDS=+LS.get('thaw.secs',15)||15, PLAYERS=+LS.get('thaw.players',3)||3, BUFFER=+LS.get('thaw.buf',3)||0, CARDS=+LS.get('thaw.cards',1)||1, BEAUTY=+LS.get('thaw.beauty',1)||0, rPlayer=1, rBufTimer=0;
+let REC_SECONDS=+LS.get('thaw.secs',15)||15, PLAYERS=+LS.get('thaw.players',1)||1, BUFFER=+LS.get('thaw.buf',0)||0, CARDS=+LS.get('thaw.cards',3)||3, BEAUTY=+LS.get('thaw.beauty',1)||0, rPlayer=1, rBufTimer=0;
 const defaults=()=>JSON.parse(JSON.stringify({en:EN}));
 let BANK=LS.get('thaw.q',null)||defaults();
 ['en'].forEach(l=>{BANK[l]=BANK[l]||{};['kids','teens','adults'].forEach(a=>{BANK[l][a]=Array.isArray(BANK[l][a])?BANK[l][a]:[]})});
@@ -347,7 +351,7 @@ const $ = id => document.getElementById(id);
 const card=$('card'), front=$('front'), back=$('back');
 let CATS=LS.get('thaw.cats',[]); if(!Array.isArray(CATS)) CATS=[];
 let srcCat=null, pendingAge='kids', editCat=null;
-let lang='en', footerText=LS.get('thaw.footer',''), age='kids', deck=[], idx=0, flipped=false, playing=false;
+let lang='en', footerText='', age='kids', deck=[], idx=0, flipped=false, playing=false;
 
 const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]} return a };
 function setQuestion(face, text){
@@ -531,7 +535,6 @@ $('goS').onclick=()=>show('panelS');
 $('qback').onclick=$('sback').onclick=()=>show(lastStep);
 $('footerIn').value=footerText;
 const followText=()=>{ const h=(footerText||'').replace(/\s+/g,'').replace(/^@+/,''); return h?('Follow @'+h):'' };
-$('footerIn').addEventListener('input',e=>{footerText=e.target.value.trim(); LS.set('thaw.footer',footerText)});
 /* ---- question overlay colors: white text on see-through black by default ---- */
 const OV_DEF={ot:'#ffffff',bg:'#000000',op:40};
 const SWATCHES=['#ffffff','#000000','#ffc83d','#ff5c8a','#8b5cf6','#3b82f6','#1fa89a'];
@@ -574,6 +577,38 @@ function setOv(k,v,sliding){ OV[k]=v; LS.set('thaw.overlay',OV); renderOv(slidin
 $('opRng').oninput=e=>setOv('op',+e.target.value);
 $('ovReset').onclick=()=>{ OV=Object.assign({},OV_DEF); LS.set('thaw.overlay',OV); renderOv() };
 showAges('en');
+/* ---- follow handle: empty on every launch, earlier ones offered in a dropdown ---- */
+const cleanHandle=v=>{ const h=(v||'').replace(/\s+/g,'').replace(/^@+/,''); return h?'@'+h:'' };
+const same=(a,b)=>a.toLowerCase()===b.toLowerCase();
+let HANDLES=LS.get('thaw.handles',null);
+if(!Array.isArray(HANDLES)) HANDLES=[cleanHandle(LS.get('thaw.footer',''))].filter(Boolean);   /* keep the one saved before */
+const saveHandles=()=>LS.set('thaw.handles',HANDLES);
+saveHandles();
+function remember(v){
+  const h=cleanHandle(v); if(!h) return;
+  HANDLES=[h].concat(HANDLES.filter(x=>!same(x,h))).slice(0,10); saveHandles();
+}
+function useHandle(v){ footerText=v; $('footerIn').value=v; $('vHandle').value=v }
+['footerIn','vHandle'].forEach(id=>{
+  const input=$(id), list=document.createElement('div'); list.className='hlist'; list.hidden=true; input.after(list);
+  const draw=()=>{
+    list.innerHTML='';
+    HANDLES.forEach(h=>{
+      const row=document.createElement('div'); row.className='hrow';
+      const pick=document.createElement('button'); pick.type='button'; pick.textContent=h;
+      pick.onclick=()=>{ useHandle(h); remember(h); list.hidden=true; input.blur() };
+      const del=document.createElement('button'); del.type='button'; del.textContent='\u00d7'; del.setAttribute('aria-label','Remove '+h);
+      del.onclick=()=>{ HANDLES=HANDLES.filter(x=>x!==h); saveHandles(); if(same(cleanHandle(footerText),h)) useHandle(''); draw() };
+      row.append(pick,del); list.appendChild(row);
+    });
+    list.hidden=!HANDLES.length;
+  };
+  list.addEventListener('pointerdown',e=>e.preventDefault());   /* keep the field focused while choosing */
+  input.addEventListener('focus',draw); input.addEventListener('click',draw);
+  input.addEventListener('input',()=>{ footerText=input.value.trim() });
+  input.addEventListener('change',()=>remember(input.value));
+  input.addEventListener('blur',()=>setTimeout(()=>{ if(document.activeElement!==input) list.hidden=true },250));   /* wait, so the tap below is not shifted away */
+});
 function goBack(){ show(current==='panelC'?'panelQ':'stepAge') }
 $('topBack').onclick=goBack;
 /* Android back gesture: go one screen back; false means we are already on the first screen */
@@ -591,7 +626,7 @@ $('goV').onclick=()=>{ $('vText').value=LS.get('thaw.vtext',''); $('vHandle').va
 $('vBack').onclick=()=>show('stepAge');
 $('vOpen').onclick=()=>{
   LS.set('thaw.vtext',$('vText').value);
-  footerText=$('vHandle').value.trim(); LS.set('thaw.footer',footerText); $('footerIn').value=footerText;
+  useHandle($('vHandle').value.trim()); remember(footerText);
   window.ThawNative.vlog(JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op}));
 };
 const toast=document.createElement('div');
