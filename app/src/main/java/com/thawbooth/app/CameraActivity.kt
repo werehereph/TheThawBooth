@@ -153,6 +153,7 @@ class CameraActivity : ComponentActivity() {
             } else {
                 timerView.background = pillAccent; timerView.setTextColor(onColorInt)
             }
+            val turn = Turn(ph.shown, cards, players, finishFirst)
             playerView?.text = labelFor(ph.shown, ph.answering)
             // large notice in the middle of the screen during a pause (not part of the saved video)
             readyView.visibility = if (ph.answering) View.GONE else View.VISIBLE
@@ -162,7 +163,6 @@ class CameraActivity : ComponentActivity() {
                 val info = if (cards <= 1) "" else if (players > 1) "$card of $cards" else "of $cards"
                 readyView.show(next, info, s, (ph.left / bufferSecs.coerceAtLeast(1)).toFloat())
             }
-            val turn = Turn(ph.shown, cards, players, finishFirst)
             val qi = turn.question(cards, same, questions.size)
             if (qView.text.toString() != questions[qi]) qView.text = questions[qi]
             handler.postDelayed(this, 200)
