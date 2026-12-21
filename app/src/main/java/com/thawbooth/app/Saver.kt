@@ -48,7 +48,12 @@ object Saver {
     }
 }
 
-/** The text drawn on videos: a full-width box at the top and the follow line at the bottom. */
+/**
+ * The text drawn on videos. Three layouts:
+ *  "p" portrait: full-width box at the very top, handle line at the bottom.
+ *  "w" landscape 16:9: question like a subtitle (box only as wide as the text) at the bottom centre, handle line right under it.
+ *  "b" landscape video inside a tall 9:16 frame: white text on black above the video, handle line on black just below it.
+ */
 class OverlayArt(private val cfg: JSONObject, private val font: Typeface) {
     private fun color(key: String, def: Int) = try { Color.parseColor(cfg.optString(key)) } catch (e: Exception) { def }
     private fun layout(t: String, size: Float, c: Int, width: Int, shadow: Boolean): StaticLayout {
@@ -56,22 +61,67 @@ class OverlayArt(private val cfg: JSONObject, private val font: Typeface) {
         if (shadow) p.setShadowLayer(size * 0.25f, 0f, 2f, Color.BLACK)
         return StaticLayout.Builder.obtain(t, 0, t.length, p, width).setAlignment(Layout.Alignment.ALIGN_CENTER).build()
     }
-    fun frame(w: Int, h: Int, text: String, showFooter: Boolean = true): Bitmap {
+    /** Handle text size: 100% is the default (smaller than before), Settings can make it 50% to 200%. */
+    private fun footerPx(unit: Int): Float = unit * 0.026f * cfg.optInt("footerSize", 100).coerceIn(40, 250) / 100f
+
+    fun frame(w: Int, h: Int, text: String, showFooter: Boolean = true, mode: String = "p", srcAspect: Float = 16f / 9f): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        val inner = (w * 0.9f).toInt()
-        if (text.isNotEmpty()) {
-            val l = layout(text, w * 0.052f, color("textColor", Color.WHITE), inner, false)
-            val bg = color("bgColor", Color.BLACK)
-            val a = cfg.optInt("bgOpacity", 40).coerceIn(0, 100) * 255 / 100
-            val p = Paint().apply { this.color = Color.argb(a, Color.red(bg), Color.green(bg), Color.blue(bg)) }
-            c.drawRect(0f, 0f, w.toFloat(), l.height + w * 0.08f, p)
-            c.save(); c.translate(w * 0.05f, w * 0.04f); l.draw(c); c.restore()
-        }
+        val unit = minOf(w, h)
         val footer = cfg.optString("footer").trim()
-        if (showFooter && footer.isNotEmpty()) {
-            val l = layout(footer, w * 0.034f, Color.WHITE, inner, true)
-            c.translate(w * 0.05f, h * 0.96f - l.height); l.draw(c)
+        val hasFooter = showFooter && footer.isNotEmpty()
+        val bg = color("bgColor", Color.BLACK)
+        val a = cfg.optInt("bgOpacity", 40).coerceIn(0, 100) * 255 / 100
+        val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(a, Color.red(bg), Color.green(bg), Color.blue(bg)) }
+        when (mode) {
+            "w" -> {
+                var bottom = h * 0.94f
+                if (hasFooter) {
+                    val f = layout(footer, footerPx(unit), Color.WHITE, (w * 0.9f).toInt(), true)
+                    val top = bottom - f.height
+                    c.save(); c.translate(w * 0.05f, top); f.draw(c); c.restore()
+                    bottom = top - unit * 0.012f
+                }
+                if (text.isNotEmpty()) {
+                    val inner = (w * 0.7f).toInt()
+                    val pad = unit * 0.022f
+                    val l = layout(text, unit * 0.05f, color("textColor", Color.WHITE), inner, false)
+                    var tw = 0f
+                    for (i in 0 until l.lineCount) tw = maxOf(tw, l.getLineWidth(i))
+                    val boxW = tw + pad * 2
+                    val boxH = l.height + pad
+                    val left = (w - boxW) / 2f
+                    val top = bottom - boxH
+                    c.drawRoundRect(RectF(left, top, left + boxW, top + boxH), pad * 0.6f, pad * 0.6f, boxPaint)
+                    c.save(); c.translate((w - inner) / 2f, top + pad / 2f); l.draw(c); c.restore()
+                }
+            }
+            "b" -> {
+                val inner = (w * 0.9f).toInt()
+                val vh = w / srcAspect
+                val vTop = (h - vh) / 2f
+                val gap = unit * 0.03f
+                if (text.isNotEmpty()) {
+                    val l = layout(text, w * 0.052f, Color.WHITE, inner, false)
+                    c.save(); c.translate((w - inner) / 2f, maxOf(vTop - gap - l.height, 0f)); l.draw(c); c.restore()
+                }
+                if (hasFooter) {
+                    val f = layout(footer, footerPx(unit), Color.WHITE, inner, false)
+                    c.save(); c.translate((w - inner) / 2f, vTop + vh + gap); f.draw(c); c.restore()
+                }
+            }
+            else -> {
+                val inner = (w * 0.9f).toInt()
+                if (text.isNotEmpty()) {
+                    val l = layout(text, w * 0.052f, color("textColor", Color.WHITE), inner, false)
+                    c.drawRect(0f, 0f, w.toFloat(), l.height + w * 0.08f, boxPaint)
+                    c.save(); c.translate(w * 0.05f, w * 0.04f); l.draw(c); c.restore()
+                }
+                if (hasFooter) {
+                    val l = layout(footer, footerPx(w), Color.WHITE, inner, true)
+                    c.translate(w * 0.05f, h * 0.96f - l.height); l.draw(c)
+                }
+            }
         }
         return bmp
     }
@@ -126,10 +176,20 @@ class SaveService : Service() {
             r.release()
             if (rot == 90 || rot == 270) { val t = w; w = h; h = t }
             val art = OverlayArt(cfg, Typeface.createFromAsset(assets, "fonts/Poppins-SemiBold.ttf"))
-            val frames = qs.map { art.frame(w, h, it) }
+            // "auto" is a video picked from the gallery: upright videos get the portrait layout, sideways ones the landscape choice
+            val asked = cfg.optString("layout", "p")
+            val mode = when {
+                asked == "auto" -> if (w > h) cfg.optString("landLayout", "w") else "p"
+                asked != "p" && w <= h -> "p"
+                else -> asked
+            }
+            val aspect = w.toFloat() / h
+            val frameW = if (mode == "b") 1080 else w
+            val frameH = if (mode == "b") 1920 else h
+            val frames = qs.map { art.frame(frameW, frameH, it, true, mode, aspect) }
             // introduction: free recording before "Start answering" shows no question, only the follow line
             val introSecs = cfg.optDouble("introSecs", 0.0)
-            val introFrame = if (introSecs > 0.0) art.frame(w, h, "") else null
+            val introFrame = if (introSecs > 0.0) art.frame(frameW, frameH, "", true, mode, aspect) else null
             val overlay = object : BitmapOverlay() {
                 override fun getBitmap(presentationTimeUs: Long): Bitmap {
                     val t = presentationTimeUs / 1_000_000.0
@@ -145,6 +205,8 @@ class SaveService : Service() {
             val effects = ArrayList<Effect>()
             if (beauty > 0f) effects.add(BeautyEffect(beauty))
             if (cfg.optBoolean("mirror")) effects.add(ScaleAndRotateTransformation.Builder().setScale(-1f, 1f).build())
+            // sideways video in a tall frame: scale it to fit the width, the rest of the frame stays black
+            if (mode == "b") effects.add(Presentation.createForWidthAndHeight(1080, 1920, Presentation.LAYOUT_SCALE_TO_FIT))
             effects.add(OverlayEffect(ImmutableList.of<TextureOverlay>(overlay)))
             val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(raw)))
                 .setEffects(Effects(emptyList(), effects)).build()

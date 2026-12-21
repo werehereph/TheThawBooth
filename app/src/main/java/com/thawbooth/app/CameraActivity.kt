@@ -75,7 +75,7 @@ import java.util.Locale
  * Records one player's answer with the device camera through CameraX (hardware video encoder, up to 1080p).
  * The question is shown on top of the live preview. The video is saved to Movies/ThawBooth.
  */
-class CameraActivity : ComponentActivity() {
+open class CameraActivity : ComponentActivity() {
 
     private lateinit var previewView: PreviewView
     private lateinit var timerView: TextView
@@ -103,6 +103,7 @@ class CameraActivity : ComponentActivity() {
     private var finishFirst = true
     private var same = true
     private var beauty = 0f
+    private var landscape = false                   // phone held sideways (layout 16:9 or 9:16)
     private var cardWord = "Card"
     private lateinit var qView: TextView
     private lateinit var qBox: FrameLayout
@@ -277,6 +278,8 @@ class CameraActivity : ComponentActivity() {
         intro = cfg.optBoolean("intro", false)
         beauty = when (cfg.optInt("beauty", 0)) { 1 -> 0.4f; 2 -> 0.7f; 3 -> 1.0f; else -> 0f }
         footer = cfg.optString("footer").trim()
+        val layoutCode = cfg.optString("layout", "p")
+        landscape = layoutCode != "p"
         val accent = col(cfg.optString("accent"), Color.parseColor("#FFC83D"))
         val onColor = col(cfg.optString("on"), Color.parseColor("#16223B"))
         val dark = Color.parseColor("#16223B")
@@ -296,12 +299,21 @@ class CameraActivity : ComponentActivity() {
         val statusH = if (sbId > 0) resources.getDimensionPixelSize(sbId) else dp(24)
         qView = TextView(this).apply {
             text = questions[0]
-            textSize = 20f
+            textSize = if (landscape) 18f else 20f
             typeface = fontSemi
             gravity = Gravity.CENTER
-            setTextColor(textColor)
-            setPadding(dp(20), statusH + dp(10), dp(20), dp(14))
-            background = GradientDrawable().apply { setColor(textBg) }
+            if (landscape) {
+                // sideways: like a subtitle at the bottom; in the tall 9:16 layout it is white on black
+                val tall = layoutCode == "b"
+                setTextColor(if (tall) Color.WHITE else textColor)
+                setPadding(dp(16), dp(8), dp(16), dp(12))
+                maxWidth = (resources.displayMetrics.widthPixels * 0.55f).toInt()
+                background = GradientDrawable().apply { setColor(if (tall) Color.BLACK else textBg); cornerRadius = dp(10).toFloat() }
+            } else {
+                setTextColor(textColor)
+                setPadding(dp(20), statusH + dp(10), dp(20), dp(14))
+                background = GradientDrawable().apply { setColor(textBg) }
+            }
         }
         changeFill = View(this).apply { setBackgroundColor(accent); pivotX = 0f; scaleX = 0f }
         changeBar = FrameLayout(this).apply {
@@ -310,9 +322,10 @@ class CameraActivity : ComponentActivity() {
             addView(changeFill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         qBox = FrameLayout(this)
-        qBox.addView(qView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        qBox.addView(qView, FrameLayout.LayoutParams(if (landscape) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         qBox.addView(changeBar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6), Gravity.BOTTOM))
-        root.addView(qBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        if (landscape) root.addView(qBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(16) })
+        else root.addView(qBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
 
         sounds = SoundPool.Builder().setMaxStreams(1)
             .setAudioAttributes(
@@ -334,7 +347,7 @@ class CameraActivity : ComponentActivity() {
             bar.addView(playerView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
         }
         timerView = TextView(this).apply {
-            textSize = 34f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD)
+            textSize = if (landscape) 26f else 34f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD)
             setPadding(dp(24), dp(2), dp(24), dp(2)); background = pillDark
             text = String.format(Locale.US, "%d:%02d", secs / 60, secs % 60)
         }
@@ -346,24 +359,26 @@ class CameraActivity : ComponentActivity() {
         bar.addView(introView, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
         bar.addView(timerView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
 
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val row = LinearLayout(this).apply { orientation = if (landscape) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         fun btn(label: String, bg: Int, fg: Int, stroke: Int) = Button(this).apply {
-            text = label; isAllCaps = false; setTextColor(fg); textSize = 15f
+            text = label; isAllCaps = false; setTextColor(fg); textSize = if (landscape) 14f else 15f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             background = pill(bg, stroke); minHeight = 0; minimumHeight = 0
-            setPadding(dp(18), dp(10), dp(18), dp(10))
+            setPadding(dp(if (landscape) 14 else 18), dp(if (landscape) 6 else 10), dp(if (landscape) 14 else 18), dp(if (landscape) 6 else 10))
         }
         cancelBtn = btn(cfg.optString("cancel", "Cancel"), dark, Color.WHITE, Color.WHITE)
         flipBtn = btn(cfg.optString("flip", "Flip"), dark, Color.WHITE, Color.WHITE)
         stopBtn = btn(cfg.optString("stop", "Stop and save"), accent, onColor, accent)
         startBtn = btn(cfg.optString("startAnswer", "Start answering"), accent, onColor, accent).apply { textSize = 18f; visibility = View.GONE; isEnabled = false }
         bar.addView(startBtn, bar.indexOfChild(timerView), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
-        val lp = { LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(4); marginEnd = dp(4) } }
+        val lp = { LinearLayout.LayoutParams(if (landscape) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (landscape) { topMargin = dp(3); bottomMargin = dp(3) } else { marginStart = dp(4); marginEnd = dp(4) } } }
         row.addView(cancelBtn, lp()); row.addView(flipBtn, lp()); row.addView(stopBtn, lp())
         bar.addView(row)
-        root.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply { bottomMargin = dp(24) })
+        if (landscape) root.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = dp(48) })
+        else root.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply { bottomMargin = dp(24) })
         readyView = ReadyCard(this, readyWord, fontBold, fontSemi).apply { visibility = View.GONE }
         root.addView(readyView, FrameLayout.LayoutParams(dp(260), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        if (landscape) { readyView.scaleX = 0.7f; readyView.scaleY = 0.7f }   // the screen is not as tall sideways
         setContentView(root)
 
         startBtn.setOnClickListener { beginAnswering() }

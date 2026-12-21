@@ -80,6 +80,7 @@ body.playing #play{display:block}
 .rng::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
 .rng.hue{background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
 #ovPrev{margin:8px 0;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,#9bb7c9,#e8d3b8 50%,#4a5568);padding:0 0 40px}
+#ovFoot{text-align:center;color:#fff;font-weight:600;font-family:var(--head);font-size:calc(.55rem*var(--fs,1));text-shadow:0 1px 4px #000;margin-top:14px}
 #ovText{padding:12px 16px;text-align:center;font:600 1.1rem/1.35 var(--head);color:var(--ot);background:var(--obg)}
 h2.pt{font:700 1.4rem var(--head);margin:0 0 4px}
 .hint2{font-size:.8rem;opacity:.7;margin:4px 0 14px}
@@ -140,7 +141,7 @@ body.playing .xbtn{display:flex}
     <button class="opt" data-age="kids"><b id="tKids"></b><span id="dKids"></span></button>
     <button class="opt" data-age="teens"><b id="tTeens"></b><span id="dTeens"></span></button>
     <button class="opt" data-age="adults"><b id="tAdults"></b><span id="dAdults"></span></button>
-    <button class="opt" id="goV" type="button" hidden style="--c:var(--paper);--oc:var(--ink)"><b>Vlogger mode</b><span>Record non-stop with your own text</span></button>
+    <button class="opt" id="goV" type="button" hidden style="--c:var(--paper);--oc:var(--ink)"><b>Vlogger Mood</b><span>Record non-stop with your own text</span></button>
   </div>
   <div id="stepCat" hidden>
     <p class="sub" id="catSub"></p>
@@ -150,13 +151,14 @@ body.playing .xbtn{display:flex}
   <div class="links" id="menuLinks"><button class="linkbtn" id="goQ" type="button"></button><button class="linkbtn" id="goS" type="button"></button></div>
 
   <section id="panelV" hidden>
-    <h2 class="pt">Vlogger mode</h2>
+    <h2 class="pt">Vlogger Mood</h2>
     <label class="lbl" for="vText">Text on top of the video</label>
     <textarea class="field" id="vText" rows="3" maxlength="120"></textarea>
     <label class="lbl" for="vHandle">Follow handle</label>
     <input class="field" id="vHandle" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@yourname">
-    <div class="hint2">Saves a new part every 3 minutes while you keep recording. Text colors are in Settings.</div>
-    <button class="mini" id="vOpen" type="button">Open camera</button><br>
+    <div class="hint2">Saves a new part every 3 minutes while you keep recording. Text colors, handle size and video shape (portrait or landscape) are in Settings.</div>
+    <button class="mini" id="vOpen" type="button">Open camera</button> <button class="mini" id="vEdit" type="button">Edit a gallery video</button>
+    <div class="hint2">Edit: pick a video you already have. Your text goes above it and your handle at the bottom. It is saved as a new video, the original stays.</div>
     <button class="linkbtn" id="vBack" type="button">Back</button>
   </section>
 
@@ -201,7 +203,7 @@ body.playing .xbtn{display:flex}
     <h2 class="pt" id="sTitle"></h2>
     <div class="group">
       <h3>Text on video</h3>
-      <div id="ovPrev" aria-hidden="true"><div id="ovText"></div></div>
+      <div id="ovPrev" aria-hidden="true"><div id="ovText"></div><div id="ovFoot"></div></div>
       <span class="lbl" id="otLbl"></span>
       <div class="sw" id="otSw"></div>
       <input class="rng hue" id="otHue" type="range" min="0" max="359">
@@ -216,6 +218,17 @@ body.playing .xbtn{display:flex}
       <label class="lbl" for="footerIn" id="footerLbl"></label>
       <input class="field" id="footerIn" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false">
       <div class="hint2" id="footerHint"></div>
+      <span class="lbl" id="fsLbl"></span>
+      <input class="rng" id="fsRng" type="range" min="50" max="200" step="10">
+    </div>
+    <div class="group" id="shapeGroup" hidden>
+      <h3>Video shape</h3>
+      <div class="seg" id="orSeg"><button type="button" data-s="p">Portrait</button><button type="button" data-s="l">Landscape</button></div>
+      <div id="shapeWrap" hidden>
+        <span class="lbl">Landscape video</span>
+        <div class="seg" id="shSeg"><button type="button" data-s="16x9">16:9 wide</button><button type="button" data-s="9x16">9:16 tall</button></div>
+      </div>
+      <div class="hint2" id="orHint"></div>
     </div>
     <div class="group">
       <h3>Recording</h3>
@@ -358,12 +371,13 @@ const UI = {
       kids:['Kids','Under 12'],teens:['Teens','12 to 17'],adults:['Adults','18 and up'],
       change:'Change language',tap:'Tap to flip',answer:'Answer',pass:'Pass',flip:'Flip',wide:'Wide',fill:'Fill',stop:'Stop and save',cancel:'Cancel',saved:'Saved to your device',again:'Save again',next:'Next card',blocked:'Camera or microphone access was blocked. Allow access in your browser settings, then tap Answer again.',nocam:'Camera is not available here. Open this page over https or in a browser that supports camera access.'},
 };
-Object.assign(UI.en,{otColor:'Question text color',bgColor:'Text background color',bgOpacity:'Background opacity',ovReset:'Reset text colors',ovSample:'This is how your question will look',players:'Players per question',beauty:'Beauty effect',beautyHint:'Smooths skin and adds a soft glow to your saved video. The live camera view does not show it.',bOff:'Off',bLight:'Light',bMed:'Medium',bStrong:'Strong',aiTitle:'Need ideas? Ask ChatGPT',aiHint:'Type a theme, pick who it is for and how many questions. ChatGPT opens with the request ready. Copy its answer and paste it in the box below.',aiTheme:'Theme, e.g. Christmas party',aiAge:'Who is it for?',aiCountLbl:'How many questions?',aiOpen:'Open ChatGPT',aiCopy:'Copy the request only',aiCopied:'Request copied. If ChatGPT does not fill it in, paste it there.',aiNeed:'Type a theme first.',cardsPer:'Cards per video',cardsHint:'Cards are picked at random. Everything is saved as one video.',card:'Card',buffer:'Pause between players',none:'None',player:'Player',ready:'Get ready',recTime:'Recording time',questions:'Questions',settings:'Settings',back:'Back',add:'Add',addPh:'Type a new question',del:'Delete',reset:'Reset to the original questions',resetConfirm:'Reset all questions to the originals? Questions you added will be removed.',theme:'Color scheme',footer:'Your handle',footerPh:'@yourhandle',footerHint:'Shown at the bottom of your videos as "Follow @yourhandle". Leave it empty to show nothing.',cats:'My categories',catName:'Category name',catQs:'Questions',catPaste:'Paste your questions, separated by commas',catHint:'Separate the questions with commas (or new lines). A comma inside a question will split it in two.',catSave:'Save category',catUpdate:'Update category',catCancel:'Cancel edit',catEdit:'Edit',catNone:'No categories yet.',catDel:'Delete this category?',catNeed:'Add a category name and at least one question.',catChoose:'Which questions do you want?',general:'General questions',generalDef:'Default',install:'Install app',empty:'No questions here yet. Add some under Questions.',count:'questions'});
+Object.assign(UI.en,{otColor:'Question text color',bgColor:'Text background color',bgOpacity:'Background opacity',ovReset:'Reset text colors',ovSample:'This is how your question will look',players:'Players per question',beauty:'Beauty effect',beautyHint:'Smooths skin and adds a soft glow to your saved video. The live camera view does not show it.',bOff:'Off',bLight:'Light',bMed:'Medium',bStrong:'Strong',aiTitle:'Need ideas? Ask ChatGPT',aiHint:'Type a theme, pick who it is for and how many questions. ChatGPT opens with the request ready. Copy its answer and paste it in the box below.',aiTheme:'Theme, e.g. Christmas party',aiAge:'Who is it for?',aiCountLbl:'How many questions?',aiOpen:'Open ChatGPT',aiCopy:'Copy the request only',aiCopied:'Request copied. If ChatGPT does not fill it in, paste it there.',aiNeed:'Type a theme first.',cardsPer:'Cards per video',cardsHint:'Cards are picked at random. Everything is saved as one video.',card:'Card',buffer:'Pause between players',none:'None',player:'Player',ready:'Get ready',recTime:'Recording time',questions:'Questions',settings:'Settings',back:'Back',add:'Add',addPh:'Type a new question',del:'Delete',reset:'Reset to the original questions',resetConfirm:'Reset all questions to the originals? Questions you added will be removed.',theme:'Color scheme',footer:'Your handle',footerPh:'@yourhandle',footerHint:'Shown at the bottom of your videos as "follow @yourhandle". Leave it empty to show nothing.',cats:'My categories',catName:'Category name',catQs:'Questions',catPaste:'Paste your questions, separated by commas',catHint:'Separate the questions with commas (or new lines). A comma inside a question will split it in two.',catSave:'Save category',catUpdate:'Update category',catCancel:'Cancel edit',catEdit:'Edit',catNone:'No categories yet.',catDel:'Delete this category?',catNeed:'Add a category name and at least one question.',catChoose:'Which questions do you want?',general:'General questions',generalDef:'Default',install:'Install app',empty:'No questions here yet. Add some under Questions.',count:'questions'});
 Object.assign(UI.en,{intro:'Introduction',introHint:'Off by default. When on, tapping Answer starts recording right away with no timer, so you can introduce yourself. Tap Start answering when you are ready and the time for each question begins.',introOn:'On',introOff:'Off',startAnswer:'Start answering'});
 const $ = id => document.getElementById(id);
 const card=$('card'), front=$('front'), back=$('back');
 let CATS=LS.get('thaw.cats',[]); if(!Array.isArray(CATS)) CATS=[];
 let srcCat=null, pendingAge='kids', editCat=null;
+let FS=+LS.get('thaw.fs',100)||100, ORIENT=LS.get('thaw.orient','p'), SHAPE=LS.get('thaw.shape','16x9');
 let lang='en', footerText='', age='kids', deck=[], idx=0, flipped=false, playing=false;
 
 const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]} return a };
@@ -549,7 +563,29 @@ renderSegs();
 $('goS').onclick=()=>show('panelS');
 $('qback').onclick=$('sback').onclick=()=>show(lastStep);
 $('footerIn').value=footerText;
-const followText=()=>{ const h=(footerText||'').replace(/\s+/g,'').replace(/^@+/,''); return h?('Follow @'+h):'' };
+const followText=()=>{ const h=(footerText||'').replace(/\s+/g,'').replace(/^@+/,''); return h?('follow @'+h):'' };
+const layoutCode=()=>ORIENT==='l'?(SHAPE==='9x16'?'b':'w'):'p';
+function renderFs(){
+  document.documentElement.style.setProperty('--fs',FS/100);
+  $('fsLbl').textContent='Handle text size: '+FS+'%';
+  $('fsRng').value=FS;
+  $('ovFoot').textContent=followText()||'follow @yourhandle';
+}
+function renderShape(){
+  document.querySelectorAll('#orSeg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===ORIENT)));
+  document.querySelectorAll('#shSeg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===SHAPE)));
+  $('shapeWrap').hidden=ORIENT!=='l';
+  $('orHint').textContent=ORIENT!=='l'
+    ?'Hold the phone upright.'
+    :SHAPE==='9x16'
+      ?'Hold the phone sideways. The video sits in the middle of a tall 9:16 frame with black bars. The question is above the video in white on black, and your handle is just below it.'
+      :'Hold the phone sideways. The video fills the whole picture. The question sits at the bottom like a subtitle, with your handle under it.';
+}
+$('fsRng').oninput=e=>{ FS=+e.target.value; LS.set('thaw.fs',FS); renderFs() };
+$('footerIn').addEventListener('input',()=>setTimeout(renderFs,0));
+document.querySelectorAll('#orSeg button').forEach(b=>b.onclick=()=>{ ORIENT=b.dataset.s; LS.set('thaw.orient',ORIENT); renderShape() });
+document.querySelectorAll('#shSeg button').forEach(b=>b.onclick=()=>{ SHAPE=b.dataset.s; LS.set('thaw.shape',SHAPE); renderShape() });
+renderFs(); renderShape();
 /* ---- question overlay colors: white text on see-through black by default ---- */
 const OV_DEF={ot:'#ffffff',bg:'#000000',op:40};
 const SWATCHES=['#ffffff','#000000','#ffc83d','#ff5c8a','#8b5cf6','#3b82f6','#1fa89a'];
@@ -609,7 +645,7 @@ function remember(v){
   const h=cleanHandle(v); if(!h) return;
   HANDLES=[h].concat(HANDLES.filter(x=>!same(x,h))).slice(0,10); saveHandles();
 }
-function useHandle(v){ footerText=v; $('footerIn').value=v; $('vHandle').value=v }
+function useHandle(v){ footerText=v; $('footerIn').value=v; $('vHandle').value=v; renderFs() }
 ['footerIn','vHandle'].forEach(id=>{
   const input=$(id), list=document.createElement('div'); list.className='hlist'; list.hidden=true; input.after(list);
   const draw=()=>{
@@ -642,14 +678,19 @@ window.__back=()=>{
 if(window.ThawNative){
   Object.assign(UI.en,{saved:'Done! Your video is saving in the background.'});
   $('goV').hidden=false;
-  $('introWrap').hidden=false;   /* the intro only exists in the app's native camera */
+  $('introWrap').hidden=false; $('shapeGroup').hidden=false;   /* the intro only exists in the app's native camera */
 }
 $('goV').onclick=()=>{ $('vText').value=LS.get('thaw.vtext',''); $('vHandle').value=footerText; show('panelV') };
 $('vBack').onclick=()=>show('stepAge');
 $('vOpen').onclick=()=>{
   LS.set('thaw.vtext',$('vText').value);
   useHandle($('vHandle').value.trim()); remember(footerText);
-  window.ThawNative.vlog(JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op}));
+  window.ThawNative.vlog(JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,footerSize:FS,layout:layoutCode()}));
+};
+$('vEdit').onclick=()=>{
+  LS.set('thaw.vtext',$('vText').value);
+  useHandle($('vHandle').value.trim()); remember(footerText);
+  window.ThawNative.editVideo(JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,footerSize:FS,layout:'auto',landLayout:SHAPE==='9x16'?'b':'w'}));
 };
 const toast=document.createElement('div');
 toast.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:2147483647;background:#16223b;color:#fff;padding:6px 16px;border-radius:99px;font-size:.8rem;pointer-events:none';
@@ -739,7 +780,7 @@ function openRec(text,pl){
     let more=shuffle(pool.filter(x=>qs.indexOf(x)<0));
     while(qs.length<cards*PLAYERS){ if(!more.length) more=shuffle(pool); qs.push(more.shift()) }
   }
-  window.ThawNative.record(JSON.stringify({q:text,qs:qs,cards:cards,order:ORDER,same:!!SAME,cardWord:u.card,beauty:BEAUTY,intro:!!INTRO,startAnswer:u.startAnswer,introWord:u.intro,secs:REC_SECONDS,players:PLAYERS,buffer:BUFFER,playerWord:u.player,ready:u.ready,textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,accent:cs.getPropertyValue('--accent').trim(),on:cs.getPropertyValue('--on').trim(),flip:u.flip,stop:u.stop,cancel:u.cancel,footer:followText(),saving:'Saving your video...'}));
+  window.ThawNative.record(JSON.stringify({q:text,qs:qs,cards:cards,order:ORDER,same:!!SAME,cardWord:u.card,beauty:BEAUTY,intro:!!INTRO,startAnswer:u.startAnswer,introWord:u.intro,secs:REC_SECONDS,players:PLAYERS,buffer:BUFFER,playerWord:u.player,ready:u.ready,textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,accent:cs.getPropertyValue('--accent').trim(),on:cs.getPropertyValue('--on').trim(),flip:u.flip,stop:u.stop,cancel:u.cancel,footer:followText(),footerSize:FS,layout:layoutCode(),saving:'Saving your video...'}));
 }
 window.__nativeDone=ok=>{
   if(!rActive) return;

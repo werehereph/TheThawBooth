@@ -20,12 +20,12 @@ import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-private const val VS = "attribute vec2 p; uniform mat4 m; uniform vec2 s; uniform float flip; varying vec2 v; void main(){ gl_Position=vec4(p,0.,1.); vec2 t=p*.5*s+.5; if(flip>.5) t.y=1.-t.y; v=(m*vec4(t,0.,1.)).xy; }"
+private const val VS = "attribute vec2 p; uniform mat4 m; uniform vec2 s; uniform float flip; uniform float rot; varying vec2 v; void main(){ gl_Position=vec4(p,0.,1.); vec2 t=p*.5*s+.5; vec2 c=t-.5; if(rot>.5&&rot<1.5) t=vec2(c.y,-c.x)+.5; else if(rot>1.5) t=vec2(-c.y,c.x)+.5; if(flip>.5) t.y=1.-t.y; v=(m*vec4(t,0.,1.)).xy; }"
 private const val FS_CAM = "#extension GL_OES_EGL_image_external : require\nprecision mediump float; uniform samplerExternalOES x; varying vec2 v; void main(){ gl_FragColor=texture2D(x,v); }"
 private const val FS_TXT = "precision mediump float; uniform sampler2D x; varying vec2 v; void main(){ gl_FragColor=texture2D(x,v); }"
 
 /** Vlogger mode: records until Stop is tapped, saving a new part every 3 minutes. */
-class VlogActivity : ComponentActivity() {
+open class VlogActivity : ComponentActivity() {
     private val gl = HandlerThread("vlog-gl").apply { start() }
     private val glHandler by lazy { Handler(gl.looper) }
     private val ui = Handler(Looper.getMainLooper())
@@ -50,6 +50,26 @@ class VlogActivity : ComponentActivity() {
     private var startMs = 0L
     private var saved = 0
     private var stopping = false
+    private var mode = "p"                 // "p" upright, "w" sideways 16:9, "b" sideways video in a tall 9:16 frame
+    private var landscape = false
+    private var boxed = false
+    private var outW = 1080                // size of the saved video
+    private var outH = 1920
+    private var liveW = 1080               // shape of what the screen shows
+    private var liveH = 1920
+    @Volatile private var disp = 0         // 0 upright, 1 phone turned left, 2 phone turned right
+    private val displayListener = object : android.hardware.display.DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) {}
+        override fun onDisplayRemoved(id: Int) {}
+        override fun onDisplayChanged(id: Int) { disp = readDisp() }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readDisp(): Int = when (windowManager.defaultDisplay.rotation) {
+        Surface.ROTATION_90 -> 1
+        Surface.ROTATION_270 -> 2
+        else -> 0
+    }
     private lateinit var status: TextView
     private lateinit var recordBtn: Button
     private lateinit var cfg: JSONObject
@@ -66,6 +86,12 @@ class VlogActivity : ComponentActivity() {
         Saver.cameraBusy = true
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         cfg = JSONObject(intent.getStringExtra("cfg") ?: "{}")
+        mode = cfg.optString("layout", "p")
+        landscape = mode != "p"; boxed = mode == "b"
+        liveW = if (landscape) 1920 else 1080; liveH = if (landscape) 1080 else 1920
+        outW = if (boxed) 1080 else liveW; outH = if (boxed) 1920 else liveH
+        disp = readDisp()
+        (getSystemService(DISPLAY_SERVICE) as android.hardware.display.DisplayManager).registerDisplayListener(displayListener, ui)
         val view = SurfaceView(this)
         status = TextView(this).apply {
             setTextColor(Color.WHITE); textSize = 15f; gravity = Gravity.CENTER
@@ -74,7 +100,13 @@ class VlogActivity : ComponentActivity() {
         recordBtn = Button(this).apply { text = cfg.optString("record", "Record"); isEnabled = false }
         val flip = Button(this).apply { text = cfg.optString("flip", "Flip") }
         val close = Button(this).apply { text = cfg.optString("close", "Close") }
-        val row = LinearLayout(this).apply { gravity = Gravity.CENTER; addView(close); addView(flip); addView(recordBtn) }
+        val row = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            if (landscape) {
+                orientation = LinearLayout.VERTICAL
+                for (b in listOf(recordBtn, flip, close)) addView(b, LinearLayout.LayoutParams(-1, -2))
+            } else { addView(close); addView(flip); addView(recordBtn) }
+        }
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
             addView(status, LinearLayout.LayoutParams(-2, -2)); addView(row)
@@ -82,7 +114,8 @@ class VlogActivity : ComponentActivity() {
         setContentView(FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(view, FrameLayout.LayoutParams(-1, -1))
-            addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = 160 })
+            if (landscape) addView(bar, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = 48 })
+            else addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = 160 })
         })
         glHandler.post { setupGl() }
         view.holder.addCallback(object : SurfaceHolder.Callback {
@@ -146,14 +179,15 @@ class VlogActivity : ComponentActivity() {
         egl = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
         pbuffer = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
         EGL14.eglMakeCurrent(display, pbuffer, pbuffer, egl)
+        GLES20.glClearColor(0f, 0f, 0f, 1f)
         camProg = program(FS_CAM); txtProg = program(FS_TXT)
         camTex = newTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
         txtTex = newTexture(GLES20.GL_TEXTURE_2D)
         val art = OverlayArt(cfg, Typeface.createFromAsset(assets, "fonts/Poppins-SemiBold.ttf"))
         val text = cfg.optString("text").trim()
-        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, art.frame(VlogRecorder.W, VlogRecorder.H, text), 0)
+        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, art.frame(outW, outH, text, true, mode, 16f / 9f), 0)
         liveTex = newTexture(GLES20.GL_TEXTURE_2D)
-        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, art.frame(VlogRecorder.W, VlogRecorder.H, text, false), 0)
+        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, art.frame(liveW, liveH, text, false, if (landscape) "w" else "p"), 0)
     }
 
     private fun startCamera() {
@@ -165,14 +199,15 @@ class VlogActivity : ComponentActivity() {
     private fun bind() {
         val p = provider ?: return
         p.unbindAll()
-        val preview = Preview.Builder().setTargetResolution(Size(1080, 1920)).build()
+        val preview = Preview.Builder().setTargetResolution(if (landscape) Size(1920, 1080) else Size(1080, 1920)).build()
         preview.setSurfaceProvider(ContextCompat.getMainExecutor(this)) { request ->
             glHandler.post {
                 val size = request.resolution
                 val st = SurfaceTexture(camTex)
                 st.setDefaultBufferSize(size.width, size.height)
-                val src = size.height.toFloat() / size.width
-                val dst = VlogRecorder.W.toFloat() / VlogRecorder.H
+                val upright = size.height.toFloat() / size.width
+                val src = if (landscape) 1f / upright else upright       // a sideways phone sees the picture turned a quarter
+                val dst = if (boxed) 16f / 9 else outW.toFloat() / outH
                 crop = if (src > dst) floatArrayOf(dst / src, 1f) else floatArrayOf(1f, src / dst)
                 texture = st
                 st.setOnFrameAvailableListener({ draw(it) }, glHandler)
@@ -186,7 +221,7 @@ class VlogActivity : ComponentActivity() {
         } catch (e: Exception) { finish() }
     }
 
-    private fun pass(prog: Int, target: Int, tex: Int, m: FloatArray, sx: Float, sy: Float, flip: Float) {
+    private fun pass(prog: Int, target: Int, tex: Int, m: FloatArray, sx: Float, sy: Float, flip: Float, turn: Float = 0f) {
         GLES20.glUseProgram(prog)
         GLES20.glBindTexture(target, tex)
         val a = GLES20.glGetAttribLocation(prog, "p")
@@ -195,6 +230,7 @@ class VlogActivity : ComponentActivity() {
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(prog, "m"), 1, false, m, 0)
         GLES20.glUniform2f(GLES20.glGetUniformLocation(prog, "s"), sx, sy)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "flip"), flip)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "rot"), turn)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
     }
 
@@ -205,21 +241,32 @@ class VlogActivity : ComponentActivity() {
         EGL14.eglMakeCurrent(display, pbuffer, pbuffer, egl)
         try { st.updateTexImage() } catch (e: Exception) { return }
         st.getTransformMatrix(matrix)
+        val turn = if (landscape) when (disp) { 1 -> 1f; 2 -> 2f; else -> 0f } else 0f
         for (target in listOf(screen, encoder)) {
             if (target == EGL14.EGL_NO_SURFACE) continue
             EGL14.eglMakeCurrent(display, target, target, egl)
-            if (target == screen) {
+            val onScreen = target == screen
+            // where the camera picture goes (c*) and where the whole frame with its text goes (f*)
+            var cx = 0; var cy = 0; var cw: Int; var ch: Int
+            var fx = 0; var fy = 0; val fw: Int; val fh: Int
+            if (onScreen) {
                 GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-                val scale = minOf(screenW.toFloat() / VlogRecorder.W, screenH.toFloat() / VlogRecorder.H)
-                val w = (VlogRecorder.W * scale).toInt()
-                val h = (VlogRecorder.H * scale).toInt()
-                GLES20.glViewport((screenW - w) / 2, (screenH - h) / 2, w, h)
-            } else GLES20.glViewport(0, 0, VlogRecorder.W, VlogRecorder.H)
+                val scale = minOf(screenW.toFloat() / liveW, screenH.toFloat() / liveH)
+                fw = (liveW * scale).toInt(); fh = (liveH * scale).toInt()
+                fx = (screenW - fw) / 2; fy = (screenH - fh) / 2
+                cx = fx; cy = fy; cw = fw; ch = fh
+            } else {
+                fw = outW; fh = outH
+                cw = outW; ch = outH
+                if (boxed) { GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT); ch = outW * 9 / 16; cy = (outH - ch) / 2 }
+            }
             GLES20.glDisable(GLES20.GL_BLEND)
-            pass(camProg, GLES11Ext.GL_TEXTURE_EXTERNAL_OES, camTex, matrix, crop[0], crop[1], 0f)
+            GLES20.glViewport(cx, cy, cw, ch)
+            pass(camProg, GLES11Ext.GL_TEXTURE_EXTERNAL_OES, camTex, matrix, crop[0], crop[1], 0f, turn)
+            GLES20.glViewport(fx, fy, fw, fh)
             GLES20.glEnable(GLES20.GL_BLEND)
             GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-            pass(txtProg, GLES20.GL_TEXTURE_2D, if (target == screen) liveTex else txtTex, identity, 1f, 1f, 1f)
+            pass(txtProg, GLES20.GL_TEXTURE_2D, if (onScreen) liveTex else txtTex, identity, 1f, 1f, 1f)
             if (target == encoder) EGLExt.eglPresentationTimeANDROID(display, target, System.nanoTime())
             EGL14.eglSwapBuffers(display, target)
         }
@@ -244,7 +291,7 @@ class VlogActivity : ComponentActivity() {
 
     private fun startRecording() {
         if (freeBytes() <= 0) { Toast.makeText(this, cfg.optString("full", "Not enough storage"), Toast.LENGTH_LONG).show(); return }
-        val r = try { VlogRecorder(applicationContext) { n -> ui.post { saved = n } } } catch (e: Exception) { return }
+        val r = try { VlogRecorder(applicationContext, outW, outH) { n -> ui.post { saved = n } } } catch (e: Exception) { return }
         recorder = r; saved = 0; startMs = SystemClock.elapsedRealtime()
         recordBtn.text = cfg.optString("stop", "Stop")
         glHandler.post { encoder = window(r.input) }
@@ -275,6 +322,7 @@ class VlogActivity : ComponentActivity() {
     override fun onStart() { super.onStart(); Saver.cameraBusy = true }
 
     override fun onDestroy() {
+        try { (getSystemService(DISPLAY_SERVICE) as android.hardware.display.DisplayManager).unregisterDisplayListener(displayListener) } catch (e: Exception) { }
         ui.removeCallbacks(ticker)
         gl.quitSafely()
         super.onDestroy()

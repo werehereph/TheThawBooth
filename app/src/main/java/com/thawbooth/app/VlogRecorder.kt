@@ -12,9 +12,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** Encodes continuously and only swaps the output file, so no frames are lost between parts. */
-class VlogRecorder(private val context: Context, private val onSaved: (Int) -> Unit) {
+class VlogRecorder(private val context: Context, private val w: Int, private val h: Int, private val onSaved: (Int) -> Unit) {
     companion object {
-        const val W = 1080; const val H = 1920
         const val VIDEO_BPS = 14_000_000; const val AUDIO_BPS = 128_000
         const val PART_US = 180_000_000L
         const val RATE = 44100
@@ -38,7 +37,7 @@ class VlogRecorder(private val context: Context, private val onSaved: (Int) -> U
     private val audioThread: Thread
 
     init {
-        val f = MediaFormat.createVideoFormat("video/avc", W, H).apply {
+        val f = MediaFormat.createVideoFormat("video/avc", w, h).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, VIDEO_BPS)
             setInteger(MediaFormat.KEY_FRAME_RATE, 30)

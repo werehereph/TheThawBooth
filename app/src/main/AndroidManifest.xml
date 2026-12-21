@@ -37,6 +37,20 @@
             android:screenOrientation="portrait"
             android:theme="@style/CamTheme" />
 
+        <activity
+            android:name=".CameraLandscapeActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:theme="@style/CamTheme" />
+
+        <activity
+            android:name=".VlogLandscapeActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:theme="@style/CamTheme" />
+
         <service
             android:name=".SaveService"
             android:exported="false"
