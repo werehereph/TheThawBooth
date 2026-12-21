@@ -12,7 +12,9 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioAttributes
 import android.media.MediaMetadataRetriever
+import android.media.SoundPool
 import android.net.Uri
 import android.text.Layout
 import android.text.StaticLayout
@@ -104,6 +106,11 @@ class CameraActivity : ComponentActivity() {
     private var cardWord = "Card"
     private lateinit var qView: TextView
     private lateinit var readyView: ReadyCard
+    private lateinit var changeBar: FrameLayout      // strip on the bottom edge of the question box
+    private lateinit var changeFill: View            // grows until the next question comes up
+    private var shownQuestion = 0
+    private var sounds: SoundPool? = null
+    private var dingId = 0
     private var footer = ""
     private var onColorInt = Color.parseColor("#16223B")
     private var textColor = Color.WHITE
@@ -143,9 +150,29 @@ class CameraActivity : ComponentActivity() {
         return if (answering) base else "$readyWord - $base"
     }
 
+    private fun questionAt(turn: Int) =
+        Turn(turn, cards, players, finishFirst).question(cards, same, questions.size)
+
+    /** How far (0 to 1) the current question is towards being replaced at time e, or null if it is the last one. */
+    private fun changeProgress(e: Double, shown: Int): Float? {
+        val total = cards * players
+        val q = questionAt(shown)
+        var first = shown
+        while (first > 0 && questionAt(first - 1) == q) first--
+        var next = shown + 1
+        while (next < total && questionAt(next) == q) next++
+        if (next >= total) return null
+        // a new question appears as soon as the answer time before it ends (the pause already shows it)
+        val slot = (secs + bufferSecs).toDouble()
+        val from = if (first == 0) 0.0 else (first - 1) * slot + secs
+        val to = (next - 1) * slot + secs
+        return ((e - from) / (to - from)).toFloat().coerceIn(0f, 1f)
+    }
+
     private val ticker = object : Runnable {
         override fun run() {
-            val ph = phaseAt((SystemClock.elapsedRealtime() - startMs) / 1000.0)
+            val elapsed = (SystemClock.elapsedRealtime() - startMs) / 1000.0
+            val ph = phaseAt(elapsed)
             val s = Math.ceil(ph.left).toInt().coerceAtLeast(0)
             timerView.text = String.format(Locale.US, "%d:%02d", s / 60, s % 60)
             if (ph.answering) {
@@ -164,8 +191,15 @@ class CameraActivity : ComponentActivity() {
                 readyView.show(next, info, s, (ph.left / bufferSecs.coerceAtLeast(1)).toFloat())
             }
             val qi = turn.question(cards, same, questions.size)
+            if (qi != shownQuestion) {
+                shownQuestion = qi
+                if (cards > 1) sounds?.play(dingId, 1f, 1f, 1, 0, 1f)
+            }
             if (qView.text.toString() != questions[qi]) qView.text = questions[qi]
-            handler.postDelayed(this, 200)
+            val progress = if (cards > 1) changeProgress(elapsed, ph.shown) else null
+            changeBar.visibility = if (progress == null) View.INVISIBLE else View.VISIBLE
+            changeFill.scaleX = progress ?: 0f
+            handler.postDelayed(this, 50)   // short step so the bar moves smoothly
         }
     }
 
@@ -227,7 +261,25 @@ class CameraActivity : ComponentActivity() {
             setPadding(dp(20), statusH + dp(10), dp(20), dp(14))
             background = GradientDrawable().apply { setColor(textBg) }
         }
-        root.addView(qView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        changeFill = View(this).apply { setBackgroundColor(accent); pivotX = 0f; scaleX = 0f }
+        changeBar = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(70, 255, 255, 255))
+            visibility = View.INVISIBLE
+            addView(changeFill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        val qBox = FrameLayout(this)
+        qBox.addView(qView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        qBox.addView(changeBar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6), Gravity.BOTTOM))
+        root.addView(qBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+
+        sounds = SoundPool.Builder().setMaxStreams(1)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            ).build()
+        dingId = sounds?.load(this, R.raw.ding, 1) ?: 0
 
         // bottom bar: player label, countdown, buttons
         val bar = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
@@ -329,6 +381,8 @@ class CameraActivity : ComponentActivity() {
         val vc = videoCapture ?: return
         discard = false; restart = false
         recordedFront = useFront
+        shownQuestion = questionAt(0)
+        changeBar.visibility = View.INVISIBLE
         rawFile.delete(); outFile.delete()
         val options = FileOutputOptions.Builder(rawFile)
             .setDurationLimitMillis((cards * players * secs + (cards * players - 1) * bufferSecs) * 1000L)
@@ -370,6 +424,7 @@ class CameraActivity : ComponentActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(ticker)
+        sounds?.release(); sounds = null
         super.onDestroy()
     }
 }
