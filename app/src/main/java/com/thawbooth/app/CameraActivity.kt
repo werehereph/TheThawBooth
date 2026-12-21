@@ -105,6 +105,14 @@ class CameraActivity : ComponentActivity() {
     private var beauty = 0f
     private var cardWord = "Card"
     private lateinit var qView: TextView
+    private lateinit var qBox: FrameLayout
+    private lateinit var startBtn: Button            // "Start answering" (introduction mode)
+    private lateinit var introView: TextView
+    private var intro = false                        // setting: record freely first, timer starts on tap
+    private var introWaiting = false                 // true until "Start answering" is tapped
+    private var introSecs = 0.0                      // length of the free part, used to time the question text
+    private var recStartMs = 0L
+    private val introMaxSecs = 600                   // the free part ends by itself after 10 minutes
     private lateinit var readyView: ReadyCard
     private lateinit var changeBar: FrameLayout      // strip on the bottom edge of the question box
     private lateinit var changeFill: View            // grows until the next question comes up
@@ -150,6 +158,27 @@ class CameraActivity : ComponentActivity() {
         return if (answering) base else "$readyWord - $base"
     }
 
+    private fun totalSecs() = cards * players * secs + (cards * players - 1) * bufferSecs
+
+    /** "Start answering" tapped: the free part is over, the question timer starts now. */
+    private fun beginAnswering() {
+        if (!introWaiting) return
+        introWaiting = false
+        val now = SystemClock.elapsedRealtime()
+        introSecs = (now - recStartMs) / 1000.0
+        startMs = now
+        shownQuestion = questionAt(0)
+        applyIntroUi()
+    }
+
+    private fun applyIntroUi() {
+        val w = introWaiting
+        introView.visibility = if (w) View.VISIBLE else View.GONE
+        startBtn.visibility = if (w) View.VISIBLE else View.GONE
+        qBox.visibility = if (w) View.INVISIBLE else View.VISIBLE
+        playerView?.visibility = if (w) View.GONE else View.VISIBLE
+    }
+
     private fun questionAt(turn: Int) =
         Turn(turn, cards, players, finishFirst).question(cards, same, questions.size)
 
@@ -171,6 +200,16 @@ class CameraActivity : ComponentActivity() {
 
     private val ticker = object : Runnable {
         override fun run() {
+            if (introWaiting) {
+                val e = ((SystemClock.elapsedRealtime() - recStartMs) / 1000).toInt()
+                timerView.text = String.format(Locale.US, "%d:%02d", e / 60, e % 60)   // counts up, no limit
+                timerView.background = pillAccent; timerView.setTextColor(onColorInt)
+                readyView.visibility = View.GONE
+                changeBar.visibility = View.INVISIBLE
+                if (e >= introMaxSecs) beginAnswering()
+                handler.postDelayed(this, 200)
+                return
+            }
             val elapsed = (SystemClock.elapsedRealtime() - startMs) / 1000.0
             val ph = phaseAt(elapsed)
             val s = Math.ceil(ph.left).toInt().coerceAtLeast(0)
@@ -199,6 +238,8 @@ class CameraActivity : ComponentActivity() {
             val progress = if (cards > 1) changeProgress(elapsed, ph.shown) else null
             changeBar.visibility = if (progress == null) View.INVISIBLE else View.VISIBLE
             changeFill.scaleX = progress ?: 0f
+            // with an introduction there is no fixed recording length, so stop when the last answer ends
+            if (intro && elapsed >= totalSecs() && stopBtn.isEnabled) { setButtons(false); recording?.stop(); return }
             handler.postDelayed(this, 50)   // short step so the bar moves smoothly
         }
     }
@@ -233,6 +274,7 @@ class CameraActivity : ComponentActivity() {
         finishFirst = cfg.optString("order") == "finish"
         same = cfg.optBoolean("same", true)
         cardWord = cfg.optString("cardWord", "Card")
+        intro = cfg.optBoolean("intro", false)
         beauty = when (cfg.optInt("beauty", 0)) { 1 -> 0.4f; 2 -> 0.7f; 3 -> 1.0f; else -> 0f }
         footer = cfg.optString("footer").trim()
         val accent = col(cfg.optString("accent"), Color.parseColor("#FFC83D"))
@@ -267,7 +309,7 @@ class CameraActivity : ComponentActivity() {
             visibility = View.INVISIBLE
             addView(changeFill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
-        val qBox = FrameLayout(this)
+        qBox = FrameLayout(this)
         qBox.addView(qView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         qBox.addView(changeBar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6), Gravity.BOTTOM))
         root.addView(qBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
@@ -296,6 +338,12 @@ class CameraActivity : ComponentActivity() {
             setPadding(dp(24), dp(2), dp(24), dp(2)); background = pillDark
             text = String.format(Locale.US, "%d:%02d", secs / 60, secs % 60)
         }
+        introView = TextView(this).apply {
+            text = cfg.optString("introWord", "Introduction"); textSize = 14f; setTextColor(Color.WHITE)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(dp(16), dp(4), dp(16), dp(4)); background = pill(dark); visibility = View.GONE
+        }
+        bar.addView(introView, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
         bar.addView(timerView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
@@ -308,6 +356,8 @@ class CameraActivity : ComponentActivity() {
         cancelBtn = btn(cfg.optString("cancel", "Cancel"), dark, Color.WHITE, Color.WHITE)
         flipBtn = btn(cfg.optString("flip", "Flip"), dark, Color.WHITE, Color.WHITE)
         stopBtn = btn(cfg.optString("stop", "Stop and save"), accent, onColor, accent)
+        startBtn = btn(cfg.optString("startAnswer", "Start answering"), accent, onColor, accent).apply { textSize = 18f; visibility = View.GONE; isEnabled = false }
+        bar.addView(startBtn, bar.indexOfChild(timerView), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
         val lp = { LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(4); marginEnd = dp(4) } }
         row.addView(cancelBtn, lp()); row.addView(flipBtn, lp()); row.addView(stopBtn, lp())
         bar.addView(row)
@@ -316,6 +366,7 @@ class CameraActivity : ComponentActivity() {
         root.addView(readyView, FrameLayout.LayoutParams(dp(260), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         setContentView(root)
 
+        startBtn.setOnClickListener { beginAnswering() }
         stopBtn.setOnClickListener { setButtons(false); recording?.stop() }
         cancelBtn.setOnClickListener { cancelTake() }
         flipBtn.setOnClickListener { setButtons(false); discard = true; restart = true; recording?.stop() }
@@ -328,7 +379,7 @@ class CameraActivity : ComponentActivity() {
         else permLauncher.launch(needed)
     }
 
-    private fun setButtons(on: Boolean) { cancelBtn.isEnabled = on; flipBtn.isEnabled = on; stopBtn.isEnabled = on }
+    private fun setButtons(on: Boolean) { cancelBtn.isEnabled = on; flipBtn.isEnabled = on; stopBtn.isEnabled = on; startBtn.isEnabled = on }
 
     private fun cancelTake() {
         discard = true; restart = false
@@ -382,16 +433,18 @@ class CameraActivity : ComponentActivity() {
         discard = false; restart = false
         recordedFront = useFront
         shownQuestion = questionAt(0)
+        introWaiting = intro; introSecs = 0.0
+        applyIntroUi()
         changeBar.visibility = View.INVISIBLE
         rawFile.delete(); outFile.delete()
         val options = FileOutputOptions.Builder(rawFile)
-            .setDurationLimitMillis((cards * players * secs + (cards * players - 1) * bufferSecs) * 1000L)
+            .setDurationLimitMillis((totalSecs() + (if (intro) introMaxSecs else 0)) * 1000L + 2000L)
             .build()
         recording = vc.output.prepareRecording(this, options)
             .withAudioEnabled()
             .start(ContextCompat.getMainExecutor(this)) { ev ->
                 if (ev is VideoRecordEvent.Start) {
-                    startMs = SystemClock.elapsedRealtime()
+                    startMs = SystemClock.elapsedRealtime(); recStartMs = startMs
                     handler.removeCallbacks(ticker); handler.post(ticker)
                     setButtons(true)
                 } else if (ev is VideoRecordEvent.Finalize) {
@@ -411,7 +464,9 @@ class CameraActivity : ComponentActivity() {
         }
         val ok = !ev.hasError() || ev.error == VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED
         if (!ok || !rawFile.exists() || rawFile.length() == 0L) { rawFile.delete(); quit(false); return }
-        Saver.add(this, rawFile, intent.getStringExtra("cfg") ?: "{}", recordedFront, tag)
+        // stopped before "Start answering": the whole take is introduction, so no question text is drawn
+        val saveCfg = JSONObject(intent.getStringExtra("cfg") ?: "{}").put("introSecs", if (introWaiting) 1.0e9 else introSecs).toString()
+        Saver.add(this, rawFile, saveCfg, recordedFront, tag)
         quit(true)
     }
 

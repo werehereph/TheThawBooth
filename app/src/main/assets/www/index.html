@@ -233,6 +233,11 @@ body.playing .xbtn{display:flex}
       <span class="lbl">Questions</span>
       <div class="seg" id="sameSeg"><button type="button" data-s="1">Same for everyone</button><button type="button" data-s="0">Random for each</button></div>
       <div class="hint2">Turn order and questions matter when there are 2 or more players.</div>
+      <div id="introWrap" hidden>
+        <span class="lbl" id="introLbl"></span>
+        <div class="seg" id="introSeg"><button type="button" data-s="0"></button><button type="button" data-s="1"></button></div>
+        <div class="hint2" id="introHint"></div>
+      </div>
     </div>
     <div class="group">
       <h3 id="beautyLbl"></h3>
@@ -343,7 +348,7 @@ const EN = {
   ]
 };
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let REC_SECONDS=+LS.get('thaw.secs',15)||15, PLAYERS=+LS.get('thaw.players',1)||1, BUFFER=+LS.get('thaw.buf',0)||0, CARDS=+LS.get('thaw.cards',3)||3, ORDER=LS.get('thaw.order','finish'), SAME=+LS.get('thaw.same',1), BEAUTY=+LS.get('thaw.beauty',0)||0, rPlayer=1, rBufTimer=0;
+let REC_SECONDS=+LS.get('thaw.secs',15)||15, PLAYERS=+LS.get('thaw.players',1)||1, BUFFER=+LS.get('thaw.buf',0)||0, CARDS=+LS.get('thaw.cards',3)||3, ORDER=LS.get('thaw.order','finish'), SAME=+LS.get('thaw.same',1), BEAUTY=+LS.get('thaw.beauty',0)||0, INTRO=+LS.get('thaw.intro',0)||0, rPlayer=1, rBufTimer=0;
 const defaults=()=>JSON.parse(JSON.stringify({en:EN}));
 let BANK=LS.get('thaw.q',null)||defaults();
 ['en'].forEach(l=>{BANK[l]=BANK[l]||{};['kids','teens','adults'].forEach(a=>{BANK[l][a]=Array.isArray(BANK[l][a])?BANK[l][a]:[]})});
@@ -354,6 +359,7 @@ const UI = {
       change:'Change language',tap:'Tap to flip',answer:'Answer',pass:'Pass',flip:'Flip',wide:'Wide',fill:'Fill',stop:'Stop and save',cancel:'Cancel',saved:'Saved to your device',again:'Save again',next:'Next card',blocked:'Camera or microphone access was blocked. Allow access in your browser settings, then tap Answer again.',nocam:'Camera is not available here. Open this page over https or in a browser that supports camera access.'},
 };
 Object.assign(UI.en,{otColor:'Question text color',bgColor:'Text background color',bgOpacity:'Background opacity',ovReset:'Reset text colors',ovSample:'This is how your question will look',players:'Players per question',beauty:'Beauty effect',beautyHint:'Smooths skin and adds a soft glow to your saved video. The live camera view does not show it.',bOff:'Off',bLight:'Light',bMed:'Medium',bStrong:'Strong',aiTitle:'Need ideas? Ask ChatGPT',aiHint:'Type a theme, pick who it is for and how many questions. ChatGPT opens with the request ready. Copy its answer and paste it in the box below.',aiTheme:'Theme, e.g. Christmas party',aiAge:'Who is it for?',aiCountLbl:'How many questions?',aiOpen:'Open ChatGPT',aiCopy:'Copy the request only',aiCopied:'Request copied. If ChatGPT does not fill it in, paste it there.',aiNeed:'Type a theme first.',cardsPer:'Cards per video',cardsHint:'Cards are picked at random. Everything is saved as one video.',card:'Card',buffer:'Pause between players',none:'None',player:'Player',ready:'Get ready',recTime:'Recording time',questions:'Questions',settings:'Settings',back:'Back',add:'Add',addPh:'Type a new question',del:'Delete',reset:'Reset to the original questions',resetConfirm:'Reset all questions to the originals? Questions you added will be removed.',theme:'Color scheme',footer:'Your handle',footerPh:'@yourhandle',footerHint:'Shown at the bottom of your videos as "Follow @yourhandle". Leave it empty to show nothing.',cats:'My categories',catName:'Category name',catQs:'Questions',catPaste:'Paste your questions, separated by commas',catHint:'Separate the questions with commas (or new lines). A comma inside a question will split it in two.',catSave:'Save category',catUpdate:'Update category',catCancel:'Cancel edit',catEdit:'Edit',catNone:'No categories yet.',catDel:'Delete this category?',catNeed:'Add a category name and at least one question.',catChoose:'Which questions do you want?',general:'General questions',generalDef:'Default',install:'Install app',empty:'No questions here yet. Add some under Questions.',count:'questions'});
+Object.assign(UI.en,{intro:'Introduction',introHint:'Off by default. When on, tapping Answer starts recording right away with no timer, so you can introduce yourself. Tap Start answering when you are ready and the time for each question begins.',introOn:'On',introOff:'Off',startAnswer:'Start answering'});
 const $ = id => document.getElementById(id);
 const card=$('card'), front=$('front'), back=$('back');
 let CATS=LS.get('thaw.cats',[]); if(!Array.isArray(CATS)) CATS=[];
@@ -440,7 +446,7 @@ function labels(){
   $('qTitle').textContent=u.questions; $('sTitle').textContent=u.settings;
   $('qadd').textContent=u.add; $('qnew').placeholder=u.addPh; $('qreset').textContent=u.reset;
   $('qback').textContent=u.back; $('sback').textContent=u.back;
-  $('otLbl').textContent=u.otColor; $('bgLbl').textContent=u.bgColor; $('ovReset').textContent=u.ovReset; $('ovText').textContent=u.ovSample; renderOv(); $('timeLbl').textContent=u.recTime; $('plLbl').textContent=u.players; $('bufLbl').textContent=u.buffer; $('beautyLbl').textContent=u.beauty; $('beautyHint').textContent=u.beautyHint; ['bOff','bLight','bMed','bStrong'].forEach((k,i)=>{document.querySelector('#beautySeg [data-s="'+i+'"]').textContent=u[k]}); $('cardsLbl').textContent=u.cardsPer; $('cardsHint').textContent=u.cardsHint; document.querySelector('#bufSeg [data-s="0"]').textContent=u.none; $('footerLbl').textContent=u.footer; $('footerIn').placeholder=u.footerPh; $('footerHint').textContent=u.footerHint; $('install').textContent=u.install;
+  $('otLbl').textContent=u.otColor; $('bgLbl').textContent=u.bgColor; $('ovReset').textContent=u.ovReset; $('ovText').textContent=u.ovSample; renderOv(); $('timeLbl').textContent=u.recTime; $('plLbl').textContent=u.players; $('bufLbl').textContent=u.buffer; $('beautyLbl').textContent=u.beauty; $('beautyHint').textContent=u.beautyHint; ['bOff','bLight','bMed','bStrong'].forEach((k,i)=>{document.querySelector('#beautySeg [data-s="'+i+'"]').textContent=u[k]}); $('cardsLbl').textContent=u.cardsPer; $('cardsHint').textContent=u.cardsHint; document.querySelector('#bufSeg [data-s="0"]').textContent=u.none; $('introLbl').textContent=u.intro; $('introHint').textContent=u.introHint; document.querySelector('#introSeg [data-s="0"]').textContent=u.introOff; document.querySelector('#introSeg [data-s="1"]').textContent=u.introOn; $('footerLbl').textContent=u.footer; $('footerIn').placeholder=u.footerPh; $('footerHint').textContent=u.footerHint; $('install').textContent=u.install;
   document.querySelectorAll('#qAge button').forEach(b=>b.textContent=u[b.dataset.v][0]);
   $('goC').textContent=u.cats; $('cTitle').textContent=u.cats; $('cNameLbl').textContent=u.catName; $('cQLbl').textContent=u.catPaste; $('cHint').textContent=u.catHint; $('cBack').textContent=u.back; $('cCancel').textContent=u.catCancel;
   $('aiTitle').textContent=u.aiTitle; $('aiHint').textContent=u.aiHint; $('aiTheme').placeholder=u.aiTheme; $('aiAgeLbl').textContent=u.aiAge; $('aiCountLbl').textContent=u.aiCountLbl; $('aiOpen').textContent=u.aiOpen; $('aiCopy').textContent=u.aiCopy;
@@ -532,11 +538,13 @@ function renderSegs(){
   document.querySelectorAll('#bufSeg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.s===BUFFER)));
   document.querySelectorAll('#cardSeg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.s===CARDS)));
   document.querySelectorAll('#beautySeg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.s===BEAUTY)));
+  document.querySelectorAll('#introSeg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.s===INTRO)));
 }
 document.querySelectorAll('#plSeg button').forEach(b=>b.onclick=()=>{PLAYERS=+b.dataset.s; LS.set('thaw.players',PLAYERS); renderSegs()});
 document.querySelectorAll('#beautySeg button').forEach(b=>b.onclick=()=>{BEAUTY=+b.dataset.s; LS.set('thaw.beauty',BEAUTY); renderSegs()});
 document.querySelectorAll('#cardSeg button').forEach(b=>b.onclick=()=>{CARDS=+b.dataset.s; LS.set('thaw.cards',CARDS); renderSegs()});
 document.querySelectorAll('#bufSeg button').forEach(b=>b.onclick=()=>{BUFFER=+b.dataset.s; LS.set('thaw.buf',BUFFER); renderSegs()});
+document.querySelectorAll('#introSeg button').forEach(b=>b.onclick=()=>{INTRO=+b.dataset.s; LS.set('thaw.intro',INTRO); renderSegs()});
 renderSegs();
 $('goS').onclick=()=>show('panelS');
 $('qback').onclick=$('sback').onclick=()=>show(lastStep);
@@ -634,6 +642,7 @@ window.__back=()=>{
 if(window.ThawNative){
   Object.assign(UI.en,{saved:'Done! Your video is saving in the background.'});
   $('goV').hidden=false;
+  $('introWrap').hidden=false;   /* the intro only exists in the app's native camera */
 }
 $('goV').onclick=()=>{ $('vText').value=LS.get('thaw.vtext',''); $('vHandle').value=footerText; show('panelV') };
 $('vBack').onclick=()=>show('stepAge');
@@ -730,7 +739,7 @@ function openRec(text,pl){
     let more=shuffle(pool.filter(x=>qs.indexOf(x)<0));
     while(qs.length<cards*PLAYERS){ if(!more.length) more=shuffle(pool); qs.push(more.shift()) }
   }
-  window.ThawNative.record(JSON.stringify({q:text,qs:qs,cards:cards,order:ORDER,same:!!SAME,cardWord:u.card,beauty:BEAUTY,secs:REC_SECONDS,players:PLAYERS,buffer:BUFFER,playerWord:u.player,ready:u.ready,textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,accent:cs.getPropertyValue('--accent').trim(),on:cs.getPropertyValue('--on').trim(),flip:u.flip,stop:u.stop,cancel:u.cancel,footer:followText(),saving:'Saving your video...'}));
+  window.ThawNative.record(JSON.stringify({q:text,qs:qs,cards:cards,order:ORDER,same:!!SAME,cardWord:u.card,beauty:BEAUTY,intro:!!INTRO,startAnswer:u.startAnswer,introWord:u.intro,secs:REC_SECONDS,players:PLAYERS,buffer:BUFFER,playerWord:u.player,ready:u.ready,textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,accent:cs.getPropertyValue('--accent').trim(),on:cs.getPropertyValue('--on').trim(),flip:u.flip,stop:u.stop,cancel:u.cancel,footer:followText(),saving:'Saving your video...'}));
 }
 window.__nativeDone=ok=>{
   if(!rActive) return;

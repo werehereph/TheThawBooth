@@ -127,9 +127,14 @@ class SaveService : Service() {
             if (rot == 90 || rot == 270) { val t = w; w = h; h = t }
             val art = OverlayArt(cfg, Typeface.createFromAsset(assets, "fonts/Poppins-SemiBold.ttf"))
             val frames = qs.map { art.frame(w, h, it) }
+            // introduction: free recording before "Start answering" shows no question, only the follow line
+            val introSecs = cfg.optDouble("introSecs", 0.0)
+            val introFrame = if (introSecs > 0.0) art.frame(w, h, "") else null
             val overlay = object : BitmapOverlay() {
                 override fun getBitmap(presentationTimeUs: Long): Bitmap {
-                    val e = presentationTimeUs / 1_000_000.0
+                    val t = presentationTimeUs / 1_000_000.0
+                    if (introFrame != null && t < introSecs) return introFrame
+                    val e = t - introSecs
                     val slot = (secs + buffer).toDouble()
                     val total = cards * players
                     val idx = minOf((e / slot).toInt(), total - 1)
