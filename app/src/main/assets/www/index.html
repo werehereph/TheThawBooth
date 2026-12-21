@@ -124,6 +124,8 @@ body.playing .xbtn{display:flex}
 .hrow{display:flex;align-items:center}
 .hrow button{border:0;background:none;color:var(--ink);font:600 .95rem var(--body);padding:11px 14px;cursor:pointer}
 .hrow button:first-child{flex:1;text-align:left}
+/* the Back button at the top right replaces these */
+#qback,#sback,#catBack,#cBack,#vBack{display:none}
 </style>
 </head>
 <body data-age="kids">
@@ -341,7 +343,7 @@ const EN = {
   ]
 };
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let REC_SECONDS=+LS.get('thaw.secs',15)||15, PLAYERS=+LS.get('thaw.players',1)||1, BUFFER=+LS.get('thaw.buf',0)||0, CARDS=+LS.get('thaw.cards',3)||3, ORDER=LS.get('thaw.order','finish'), SAME=+LS.get('thaw.same',1), BEAUTY=+LS.get('thaw.beauty',1)||0, rPlayer=1, rBufTimer=0;
+let REC_SECONDS=+LS.get('thaw.secs',15)||15, PLAYERS=+LS.get('thaw.players',1)||1, BUFFER=+LS.get('thaw.buf',0)||0, CARDS=+LS.get('thaw.cards',3)||3, ORDER=LS.get('thaw.order','finish'), SAME=+LS.get('thaw.same',1), BEAUTY=+LS.get('thaw.beauty',0)||0, rPlayer=1, rBufTimer=0;
 const defaults=()=>JSON.parse(JSON.stringify({en:EN}));
 let BANK=LS.get('thaw.q',null)||defaults();
 ['en'].forEach(l=>{BANK[l]=BANK[l]||{};['kids','teens','adults'].forEach(a=>{BANK[l][a]=Array.isArray(BANK[l][a])?BANK[l][a]:[]})});
