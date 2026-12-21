@@ -101,7 +101,7 @@ class CameraActivity : ComponentActivity() {
     private var beauty = 0f
     private var cardWord = "Card"
     private lateinit var qView: TextView
-    private lateinit var readyView: TextView
+    private lateinit var readyView: ReadyCard
     private var footer = ""
     private var onColorInt = Color.parseColor("#16223B")
     private var textColor = Color.WHITE
@@ -153,7 +153,12 @@ class CameraActivity : ComponentActivity() {
             playerView?.text = labelFor(ph.shown, ph.answering)
             // large notice in the middle of the screen during a pause (not part of the saved video)
             readyView.visibility = if (ph.answering) View.GONE else View.VISIBLE
-            if (!ph.answering) readyView.text = "$readyWord\n${labelFor(ph.shown, true)}\n$s"
+            if (!ph.answering) {
+                val card = "$cardWord ${ph.shown / players + 1}"
+                val next = if (players > 1) "$playerWord ${ph.shown % players + 1}" else card
+                val info = if (cards <= 1) "" else if (players > 1) "$card of $cards" else "of $cards"
+                readyView.show(next, info, s, (ph.left / bufferSecs.coerceAtLeast(1)).toFloat())
+            }
             val qi = (ph.shown / players).coerceIn(0, questions.size - 1)
             if (qView.text.toString() != questions[qi]) qView.text = questions[qi]
             handler.postDelayed(this, 200)
@@ -249,13 +254,8 @@ class CameraActivity : ComponentActivity() {
         row.addView(cancelBtn, lp()); row.addView(flipBtn, lp()); row.addView(stopBtn, lp())
         bar.addView(row)
         root.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply { bottomMargin = dp(24) })
-        readyView = TextView(this).apply {
-            textSize = 36f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            typeface = fontBold; visibility = View.GONE
-            setPadding(dp(32), dp(24), dp(32), dp(24))
-            background = GradientDrawable().apply { setColor(Color.parseColor("#E616223B")); cornerRadius = dp(28).toFloat() }
-        }
-        root.addView(readyView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        readyView = ReadyCard(this, readyWord, fontBold, fontSemi).apply { visibility = View.GONE }
+        root.addView(readyView, FrameLayout.LayoutParams(dp(260), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         setContentView(root)
 
         stopBtn.setOnClickListener { setButtons(false); recording?.stop() }
