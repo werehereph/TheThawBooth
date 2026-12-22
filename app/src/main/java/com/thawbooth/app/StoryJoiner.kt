@@ -27,7 +27,7 @@ class StoryJoiner(private val context: Context, private val cfg: JSONObject) {
 
     /** Call on the main thread. done(null) means it failed; otherwise the new video is in the gallery. */
     fun join(clips: List<Clip>, done: (Uri?) -> Unit) {
-        val out = File(context.cacheDir, "story.mp4").apply { delete() }
+        val out = File(context.cacheDir, cfg.optString("out", "story.mp4")).apply { delete() }
         try {
             val layout = cfg.optString("layout", "p")
             val w = if (layout == "w") 1920 else 1080

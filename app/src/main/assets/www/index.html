@@ -181,6 +181,21 @@ body.playing .xbtn{display:flex}
     <button class="linkbtn" id="vBack" type="button">Back</button>
   </section>
 
+  <section id="panelE" hidden>
+    <h2 class="pt">Edit Video</h2>
+    <label class="lbl" for="eText">Video text</label>
+    <textarea class="field" id="eText" rows="2" maxlength="120"></textarea>
+    <label class="lbl" for="eHandle">Handle</label>
+    <input class="field" id="eHandle" maxlength="40" autocapitalize="none" placeholder="@yourname">
+    <label class="lbl" for="eStyle">Highlight style</label>
+    <select class="field" id="eStyle"><option value="classic">Classic</option><option value="full">Full</option><option value="quick">Quick cuts</option><option value="cinema">Cinematic</option></select>
+    <label class="lbl" for="eLen">Length (Full keeps whole videos)</label>
+    <select class="field" id="eLen"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="60">60 seconds</option></select>
+    <div style="display:grid;gap:8px;margin-top:12px">
+      <button class="mini" id="eMake" type="button">Make highlights (pick 4–10 videos)</button>
+      <button class="mini" id="eOne" type="button">Edit one video</button>
+    </div>
+  </section>
   <section id="panelStory" hidden>
     <h2 class="pt">Story Mood</h2>
     <span class="lbl">Format</span>
@@ -238,7 +253,8 @@ body.playing .xbtn{display:flex}
     <button class="linkbtn" id="cBack" type="button"></button>
   </section>
 
-  <section id="panelS" hidden>
+  <section id="panelS" hidden style="padding-bottom:48px">
+    <footer style="position:fixed;left:0;right:0;bottom:0;padding:10px;text-align:center;font-size:.75rem;background:#16223b;color:#fff;z-index:20">Xuni Digital | 2026</footer>
     <h2 class="pt" id="sTitle"></h2>
     <div class="group">
       <h3>Text on video</h3>
@@ -484,13 +500,13 @@ $('catBack').onclick=()=>show('stepAge');
 window.addEventListener('popstate',leave);
 
 /* ---- menu panels: questions manager + settings ---- */
-const PANELS=['stepAge','stepCat','panelQ','panelC','panelS','panelV','panelStory'];
+const PANELS=['stepAge','stepCat','panelQ','panelC','panelS','panelV','panelStory','panelE'];
 let lastStep='stepAge', mq={lang:lang,age:'kids'};
 let current='stepAge';
 function show(id){
   PANELS.forEach(p=>$(p).hidden=p!==id);
   $('topBack').hidden=id==='stepAge'; current=id;
-  $('menuLinks').hidden=(id==='panelQ'||id==='panelS'||id==='panelC'||id==='panelV'||id==='panelStory');
+  $('menuLinks').hidden=(id==='panelQ'||id==='panelS'||id==='panelC'||id==='panelV'||id==='panelStory'||id==='panelE');
   $('menu').scrollTop=0;
 }
 function labels(){
@@ -705,7 +721,7 @@ function useHandle(v){ footerText=v; $('footerIn').value=v; $('vHandle').value=v
   input.addEventListener('change',()=>remember(input.value));
   input.addEventListener('blur',()=>setTimeout(()=>{ if(document.activeElement!==input) list.hidden=true },250));   /* wait, so the tap below is not shifted away */
 });
-function goBack(){ show(current==='panelC'?'panelQ':current==='panelStory'?'panelV':'stepAge') }
+function goBack(){ show(current==='panelC'?'panelQ':current==='panelStory'||current==='panelE'?'panelV':'stepAge') }
 $('topBack').onclick=goBack;
 /* Android back gesture: go one screen back; false means we are already on the first screen */
 window.__back=()=>{
@@ -788,11 +804,15 @@ $('vOpen').onclick=()=>{
   useHandle($('vHandle').value.trim()); remember(footerText);
   window.ThawNative.vlog(JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,footerSize:FS,layout:layoutCode()}));
 };
-$('vEdit').onclick=()=>{
+$('vEdit').onclick=()=>{ $('eText').value=$('vText').value; $('eHandle').value=$('vHandle').value; show('panelE') };
+function sendEdit(fn){
+  $('vText').value=$('eText').value; useHandle($('eHandle').value.trim()); remember(footerText);
   LS.set('thaw.vtext',$('vText').value);
   useHandle($('vHandle').value.trim()); remember(footerText);
-  window.ThawNative.editVideo(JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,footerSize:FS,layout:'auto',landLayout:SHAPE==='9x16'?'b':'w'}));
+  window.ThawNative[fn](JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,footerSize:FS,style:$('eStyle').value,secs:+$('eLen').value,layout:'auto',landLayout:SHAPE==='9x16'?'b':'w'}));
 };
+$('eOne').onclick=()=>sendEdit('editVideo');
+$('eMake').onclick=()=>sendEdit('highlights');
 const toast=document.createElement('div');
 toast.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:2147483647;background:#16223b;color:#fff;padding:6px 16px;border-radius:99px;font-size:.8rem;pointer-events:none';
 toast.hidden=true; document.body.appendChild(toast);

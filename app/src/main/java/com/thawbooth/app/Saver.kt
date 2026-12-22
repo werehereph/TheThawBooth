@@ -275,7 +275,11 @@ class SaveService : Service() {
             }
             Handler(Looper.getMainLooper()).post {
                 // a failed save (for example, storage full) stays queued and is retried later
-                if (ok) { job.delete(); raw.delete(); next() } else { busy = false; stopSelf() }
+                if (ok) {
+                    if (JSONObject(job.readText()).optString("tag") == "edit")
+                        Toast.makeText(applicationContext, "Done editing. Check your gallery", Toast.LENGTH_LONG).show()
+                    job.delete(); raw.delete(); next()
+                } else { busy = false; stopSelf() }
             }
         }.start()
     }

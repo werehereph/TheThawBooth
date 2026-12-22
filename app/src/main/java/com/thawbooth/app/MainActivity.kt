@@ -37,6 +37,45 @@ class MainActivity : ComponentActivity() {
     private var editCfg = "{}"
 
     /** Vlogger Mood: pick a video from the gallery, it is queued with the text and handle and saved as a new video. */
+    private val many = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isEmpty()) return@registerForActivityResult
+        if (uris.size !in 4..10) say("Pick 4 to 10 videos (you picked ${uris.size}).") else highlights(uris)
+    }
+
+    private fun highlights(uris: List<Uri>) {
+        val cfg = JSONObject(editCfg).put("out", "highlights.mp4")
+        val lengths = uris.map { uri ->
+            val r = android.media.MediaMetadataRetriever()
+            try {
+                r.setDataSource(this, uri)
+                r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong() ?: 0L
+            } catch (e: Exception) { 0L } finally { r.release() }
+        }
+        if (lengths.any { it < 500L }) return say("One of those videos can't be read. Pick another.")
+        val style = cfg.optString("style", "classic")
+        val target = cfg.optInt("secs", 30) * 1000L
+        val clips = ArrayList<Clip>()
+        if (style == "full") uris.forEachIndexed { i, u -> clips.add(Clip(u, lengths[i], false, 0L, lengths[i])) }
+        else {
+            val piece = when (style) { "quick" -> 1200L; "cinema" -> maxOf(4000L, target / uris.size); else -> target / uris.size }
+            // every video appears at least once; quick cuts go round again to fill the length
+            val count = maxOf(uris.size, (target / piece).toInt())
+            val rounds = (count + uris.size - 1) / uris.size
+            for (n in 0 until count) {
+                val i = n % uris.size
+                val cut = minOf(piece, lengths[i])
+                val start = (lengths[i] - cut) * (n / uris.size + 1) / (rounds + 1)
+                clips.add(Clip(uris[i], lengths[i], false, start, cut))
+            }
+        }
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        say("Making your highlights. Keep the app open.")
+        StoryJoiner(applicationContext, cfg.put("layout", if (cfg.optString("landLayout") == "w") "w" else "p")).join(clips) { out ->
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            say(if (out != null) "Done editing. Check your gallery" else "The video could not be made. Try other videos.")
+        }
+    }
+
     private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             val cfg = editCfg
@@ -146,6 +185,11 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun react(cfg: String) {
             runOnUiThread { reactCfg = cfg; reactPicker.launch("video/*") }
+        }
+
+        @JavascriptInterface
+        fun highlights(cfg: String) {
+            runOnUiThread { editCfg = cfg; many.launch("video/*") }
         }
 
         @JavascriptInterface
