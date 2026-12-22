@@ -257,6 +257,15 @@ body.playing .xbtn{display:flex}
     <footer style="position:fixed;left:0;right:0;bottom:0;padding:10px;text-align:center;font-size:.75rem;background:#16223b;color:#fff;z-index:20">Xuni Digital | 2026</footer>
     <h2 class="pt" id="sTitle"></h2>
     <div class="group">
+      <h3>Backup</h3>
+      <div class="hint2">Saves your questions, categories, handles and settings. Choose Google Drive to keep them safe after a reinstall. Back up again after changes.</div>
+      <div style="display:grid;gap:8px;margin-top:8px">
+        <button class="mini" id="bkSave" type="button">Back up</button>
+        <button class="mini" id="bkLoad" type="button">Restore</button>
+      </div>
+      <div class="hint2" id="bkMsg" role="status"></div>
+    </div>
+    <div class="group">
       <h3>Text on video</h3>
       <div id="ovPrev" aria-hidden="true"><div id="ovText"></div><div id="ovFoot"></div></div>
       <span class="lbl" id="otLbl"></span>
@@ -956,6 +965,39 @@ $('rcancel').onclick=cancelRec; $('rbufC').onclick=cancelRec;
 $('rnext').onclick=()=>{ closeRec(); nextCard() };
 $('rdx').onclick=()=>{ closeRec(); leave(); try{history.back()}catch(e){}; show('stepAge') };   /* X on the saved screen: back to the start */
 $('xbtn').onclick=()=>history.back();
+</script>
+<script>
+(()=>{
+const msg=t=>document.getElementById('bkMsg').textContent=t;
+document.getElementById('bkSave').onclick=()=>{
+  const data={};
+  for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k.startsWith('thaw.')&&k!=='thaw.vtext') data[k]=localStorage.getItem(k) }
+  window.ThawNative.backup(JSON.stringify({app:'thawbooth',data}));
+};
+document.getElementById('bkLoad').onclick=()=>window.ThawNative.restore();
+window.__restore=text=>{
+  try{
+    const f=JSON.parse(text); if(f.app!=='thawbooth') throw 0;
+    const get=(s,d)=>{ try{ return JSON.parse(s)||d }catch(e){ return d } };
+    const uniq=(a,key=x=>JSON.stringify(x))=>[...new Map(a.map(x=>[key(x),x])).values()];
+    for(const [k,v] of Object.entries(f.data)){
+      if(!k.startsWith('thaw.')) continue;
+      const old=localStorage.getItem(k);
+      let out=v;
+      // lists are added to what is already here; for the same category, the one on the phone is kept
+      if(k==='thaw.cats') out=JSON.stringify(uniq(get(v,[]).concat(get(old,[])),c=>c.id));
+      if(k==='thaw.handles') out=JSON.stringify(uniq(get(old,[]).concat(get(v,[]))).slice(0,10));
+      if(k==='thaw.q'&&old){
+        const a=get(old,{}), b=get(v,{});
+        for(const l in b){ a[l]=a[l]||{}; for(const g in b[l]) a[l][g]=uniq((a[l][g]||[]).concat(b[l][g])) }
+        out=JSON.stringify(a);
+      }
+      localStorage.setItem(k,out);
+    }
+    location.reload();
+  }catch(e){ msg('That file is not a Thaw Booth backup.') }
+};
+})();
 </script>
 </body>
 </html>

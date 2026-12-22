@@ -76,6 +76,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun backupTemp() = File(cacheDir, "backup.json")
+
+    private val backupSaver = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) try {
+            contentResolver.openOutputStream(uri, "wt")!!.use { it.write(backupTemp().readBytes()) }
+            say("Backup saved")
+        } catch (e: Exception) { say("Backup failed. Try again.") }
+    }
+
+    private val backupOpener = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) try {
+            val text = contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+            web.evaluateJavascript("window.__restore && window.__restore(${JSONObject.quote(text)})", null)
+        } catch (e: Exception) { say("Could not open that file.") }
+    }
+
     private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             val cfg = editCfg
@@ -190,6 +206,16 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun highlights(cfg: String) {
             runOnUiThread { editCfg = cfg; many.launch("video/*") }
+        }
+
+        @JavascriptInterface
+        fun backup(json: String) {
+            runOnUiThread { backupTemp().writeText(json); backupSaver.launch("thawbooth-backup.json") }
+        }
+
+        @JavascriptInterface
+        fun restore() {
+            runOnUiThread { backupOpener.launch(arrayOf("*/*")) }
         }
 
         @JavascriptInterface
