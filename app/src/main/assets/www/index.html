@@ -166,15 +166,15 @@ body.playing .xbtn{display:flex}
       <button class="mini" id="vOpen" type="button">Record</button>
       <button class="mini" id="vEdit" type="button">Edit video</button>
       <button class="mini" id="vReact" type="button">Reaction Video</button>
-    <div id="reactSrc" hidden>
+    <div id="reactSrc" hidden style="display:grid;gap:12px;padding:4px 0 8px">
       <span class="lbl">Layout</span>
       <div class="seg" id="reactSeg"><button type="button" data-s="split"></button><button type="button" data-s="pip">Circle</button></div>
-      <div class="hint2" id="reactHint"></div>
+      <div class="hint2" id="reactHint" style="margin:0"></div>
       <span class="lbl">Source</span>
       <button class="mini" id="rFile" type="button">From phone</button>
       <input class="field" id="rLink" type="url" placeholder="Paste link" autocomplete="off">
       <button class="mini" id="rGo" type="button">Use link</button>
-      <div class="hint2">YouTube and web pages record only you.</div>
+      <div class="hint2" style="margin:0">YouTube and web pages record only you.</div>
     </div>
       <button class="mini" id="vStory" type="button">Story Mood</button>
     </div>
