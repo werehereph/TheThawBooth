@@ -157,44 +157,45 @@ body.playing .xbtn{display:flex}
 
   <section id="panelV" hidden>
     <h2 class="pt">Vlogger Mood</h2>
-    <label class="lbl" for="vText">Text on top of the video</label>
-    <div class="clrw"><textarea class="field" id="vText" rows="3" maxlength="120"></textarea><button class="clrx" type="button" data-for="vText" aria-label="Clear text" hidden>×</button></div>
-    <label class="lbl" for="vHandle">Follow handle</label>
+    <label class="lbl" for="vText">Video text</label>
+    <div class="clrw"><textarea class="field" id="vText" rows="2" maxlength="120"></textarea><button class="clrx" type="button" data-for="vText" aria-label="Clear text" hidden>×</button></div>
+    <label class="lbl" for="vHandle">Handle</label>
     <div class="clrw"><input class="field" id="vHandle" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@yourname"><button class="clrx" type="button" data-for="vHandle" aria-label="Clear handle" hidden>×</button></div>
-    <div class="hint2">Saves a new part every 3 minutes while you keep recording. Text colors, handle size and video shape (portrait or landscape) are in Settings.</div>
-    <button class="mini" id="vStory" type="button">Story Mode</button>
-    <div class="hint2">Story Mode directs you shot by shot and joins the clips into one video.</div>
-    <button class="mini" id="vOpen" type="button">Open camera</button> <button class="mini" id="vEdit" type="button">Edit a gallery video</button>
-    <div class="hint2">Edit: pick a video you already have. Your text goes above it and your handle at the bottom. It is saved as a new video, the original stays.</div>
-    <span class="lbl">Reaction layout</span>
-    <div class="seg" id="reactSeg"><button type="button" data-s="split"></button><button type="button" data-s="pip">Face in a circle</button></div>
-    <button class="mini" id="vReact" type="button">Reaction Video</button>
-    <div class="hint2" id="reactHint"></div>
+    <span class="lbl">Create</span>
+    <div style="display:grid;gap:8px">
+      <button class="mini" id="vOpen" type="button">Record</button>
+      <button class="mini" id="vEdit" type="button">Edit video</button>
+      <button class="mini" id="vReact" type="button">Reaction Video</button>
     <div id="reactSrc" hidden>
-      <span class="lbl">Which video are you reacting to?</span>
-      <button class="mini" id="rFile" type="button">Video on this phone</button>
-      <input class="field" id="rLink" type="url" placeholder="Paste a YouTube or video link" autocomplete="off">
-      <button class="mini" id="rGo" type="button">Use this link</button>
-      <div class="hint2">A link to a video file works like a phone video. YouTube and other pages play on screen while only you are recorded. Some services block this.</div>
+      <span class="lbl">Layout</span>
+      <div class="seg" id="reactSeg"><button type="button" data-s="split"></button><button type="button" data-s="pip">Circle</button></div>
+      <div class="hint2" id="reactHint"></div>
+      <span class="lbl">Source</span>
+      <button class="mini" id="rFile" type="button">From phone</button>
+      <input class="field" id="rLink" type="url" placeholder="Paste link" autocomplete="off">
+      <button class="mini" id="rGo" type="button">Use link</button>
+      <div class="hint2">YouTube and web pages record only you.</div>
+    </div>
+      <button class="mini" id="vStory" type="button">Story Mood</button>
     </div>
     <button class="linkbtn" id="vBack" type="button">Back</button>
   </section>
 
   <section id="panelStory" hidden>
-    <h2 class="pt">Story Mode</h2>
-    <span class="lbl">Story format</span>
+    <h2 class="pt">Story Mood</h2>
+    <span class="lbl">Format</span>
     <div class="seg" id="stFormat"><button type="button" data-s="montage">Montage</button><button type="button" data-s="highlights">Highlights</button></div>
     <div class="hint2" id="stFormatHint"></div>
-    <div id="stCutWrap" hidden><span class="lbl">Highlight recording</span>
-    <div class="seg" id="stCut"><button type="button" data-s="full">Original (full shots)</button><button type="button" data-s="mix">Classic: long, short, short, long</button><button type="button" data-s="alt">Back and forth: long, short</button><button type="button" data-s="build">Build-up: short, short, long</button><button type="button" data-s="burst">Burst: long, 3 short, long</button><button type="button" data-s="2">Quick cuts 2 s</button><button type="button" data-s="3">Quick cuts 3 s</button></div></div>
-    <span class="lbl">Final video length</span>
+    <div id="stCutWrap" hidden><span class="lbl">Style</span>
+    <div class="seg" id="stCut"><button type="button" data-s="full">Full</button><button type="button" data-s="mix">Classic</button><button type="button" data-s="alt">Alternate</button><button type="button" data-s="build">Build-up</button><button type="button" data-s="burst">Burst</button><button type="button" data-s="2">2 s cuts</button><button type="button" data-s="3">3 s cuts</button></div></div>
+    <span class="lbl">Length</span>
     <div class="seg" id="stDur"><button type="button" data-s="15">15 s</button><button type="button" data-s="30">30 s</button><button type="button" data-s="60">60 s</button><button type="button" data-s="120">2 min</button><button type="button" data-s="180">3 min</button><button type="button" data-s="custom">Custom</button></div>
     <input class="field" id="stSecs" type="number" inputmode="numeric" min="10" max="600" placeholder="Seconds, 10 to 600" hidden>
-    <span class="lbl">Story category</span>
-    <div class="seg" id="stCat"><button type="button" data-s="food">Restaurant / Food</button><button type="button" data-s="travel">Places / Travel</button><button type="button" data-s="activity">Amusement Parks / Activities</button><button type="button" data-s="hotel">Hotel / Accommodation</button><button type="button" data-s="event">Events / Celebrations</button><button type="button" data-s="ootd">OOTD / Fashion</button><button type="button" data-s="self">Self / Personal Vlog</button><button type="button" data-s="custom">Custom / Other</button></div>
+    <span class="lbl">Category</span>
+    <div class="seg" id="stCat"><button type="button" data-s="food">Food</button><button type="button" data-s="travel">Travel</button><button type="button" data-s="activity">Activities</button><button type="button" data-s="hotel">Hotel</button><button type="button" data-s="event">Events</button><button type="button" data-s="ootd">OOTD</button><button type="button" data-s="self">Personal</button><button type="button" data-s="custom">Other</button></div>
     <input class="field" id="stName" maxlength="40" autocomplete="off" placeholder="What are you filming?" hidden>
     <div class="hint2" id="stPlan"></div>
-    <label class="lbl" for="stText">Text on top of the video</label>
+    <label class="lbl" for="stText">Video text</label>
     <textarea class="field" id="stText" rows="3" maxlength="120"></textarea>
     <div class="hint2" id="stHandle"></div>
     <button class="mini" id="stStart" type="button">Start</button>
@@ -749,7 +750,7 @@ function renderStory(){
   $('stCutWrap').hidden=!hi;
   const pat=q<0?RHYTHMS[-q-1]:'';
   const n=q<0?rhythmCount(t,pat):q?Math.min(60,Math.max(3,Math.round(t/q))):hi?Math.min(18,Math.max(3,Math.round(t/6))):Math.min(30,Math.max(4,Math.round(t/3)));
-  $('stFormatHint').textContent=hi?'Fewer, longer shots of the most memorable moments.':'Many quick, good-looking shots joined together.';
+  $('stFormatHint').textContent=hi?'Best moments.':'Many quick shots.';
   $('stSecs').hidden=ST.dur!=='custom'; $('stName').hidden=ST.cat!=='custom';
   $('stPlan').textContent=q<0?n+' shots make a '+t+' second video: '+Array.from({length:n},(_,i)=>i<n-1&&pat[i%pat.length]==='S'?'short':'long').join(', ')+'.':n+' shots of about '+(q||Math.round(t/n))+' seconds each make a '+(q?n*q:t)+' second video.';
 }
@@ -758,7 +759,7 @@ $('stSecs').value=ST.secs; $('stName').value=ST.name;
 $('stSecs').oninput=e=>{ ST.secs=e.target.value; LS.set('thaw.story',ST); renderStory() };
 $('stName').oninput=e=>{ ST.name=e.target.value; LS.set('thaw.story',ST) };
 $('vStory').onclick=()=>{ renderStory(); if(!$('stText').value) $('stText').value=$('vText').value;
-  const h=cleanHandle($('vHandle').value); $('stHandle').textContent=h?'Follow handle: '+h+' (from Vlogger Mood)':'To show a follow handle, add it on the Vlogger Mood page.'; show('panelStory') };
+  const h=cleanHandle($('vHandle').value); $('stHandle').textContent=h?'Handle: '+h:'Add a handle in Vlogger Mood.'; show('panelStory') };
 $('stStart').onclick=()=>{
   useHandle($('vHandle').value.trim()); remember(footerText);
   window.ThawNative.story(JSON.stringify({format:ST.format,cut:stCut(),duration:stTarget(),category:ST.cat,customName:ST.name,text:$('stText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,footerSize:FS,layout:layoutCode()}));
@@ -770,10 +771,7 @@ function renderReact(){
   const wide=ORIENT==='l', pick=reactPick();
   document.querySelectorAll('#reactSeg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===pick)));
   document.querySelector('#reactSeg [data-s=split]').textContent=wide?'Side by side':'Stacked';
-  const where=pick==='pip'
-    ?'The video fills the screen and your face sits in a small circle.'+(wide?' Saves as a normal 16:9 video.':'')
-    :wide?'Video on the left, your face on the right. Saves as a very wide 32:9 video.':'Video on top, your face underneath.';
-  $('reactHint').textContent=where+' Pick a video from your gallery, then tap Record. Use headphones to avoid echo. Your text and handle are added, and you can tap the screen to pause the video.';
+  $('reactHint').textContent=(pick==='pip'?'Your face in a small circle.':wide?'Video left, you right (32:9).':'Video on top, you below.')+' Headphones recommended.';
 }
 document.querySelectorAll('#reactSeg button').forEach(b=>b.onclick=()=>{ LS.set(reactKey(),b.dataset.s); renderReact() });
 $('vReact').onclick=()=>{ $('reactSrc').hidden=!$('reactSrc').hidden };

@@ -30,7 +30,7 @@ import org.json.JSONObject
 
 private enum class Stage { READY, COUNTDOWN, RECORDING, SAVED }
 
-/** Story Mode: a "vlog director" that walks through the planned shots and joins them into one video. */
+/** Story Mood: a "vlog director" that walks through the planned shots and joins them into one video. */
 open class StoryActivity : ComponentActivity() {
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var cfg: JSONObject
@@ -347,7 +347,7 @@ open class StoryActivity : ComponentActivity() {
         if (stage == Stage.RECORDING) { discard = true; recording?.stop() }
         if (filmed() == 0) { finish(); return }
         AlertDialog.Builder(this)
-            .setTitle("Exit Story Mode?")
+            .setTitle("Exit Story Mood?")
             .setMessage("Your ${filmed()} clips stay in the gallery.")
             .setPositiveButton("Make video now") { _, _ -> if (stage == Stage.READY) makeVideo() }
             .setNegativeButton("Exit") { _, _ -> finish() }
