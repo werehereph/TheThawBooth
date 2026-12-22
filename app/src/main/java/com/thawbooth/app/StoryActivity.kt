@@ -47,6 +47,7 @@ open class StoryActivity : ComponentActivity() {
     private var recording: Recording? = null
     private var discard = false
     private var recordedMs = 0L
+    private var paused = false
     private var highlights = false
     private var quick = false                    // this take is a 3 second quick cut
     private var markMs = -1L                     // when "Keep this moment" was tapped
@@ -107,6 +108,13 @@ open class StoryActivity : ComponentActivity() {
         }
 
         previewView = PreviewView(this).apply { scaleType = PreviewView.ScaleType.FIT_CENTER }
+        previewView.setOnClickListener {
+            val r = recording ?: return@setOnClickListener
+            if (stage != Stage.RECORDING) return@setOnClickListener
+            paused = !paused
+            if (paused) r.pause() else r.resume()
+            Toast.makeText(this, if (paused) "Paused. Tap to continue" else "Recording", Toast.LENGTH_SHORT).show()
+        }
         guide = MoveGuide(this)
         val camera = FrameLayout(this).apply {
             addView(previewView, FrameLayout.LayoutParams(-1, -1))
@@ -241,7 +249,7 @@ open class StoryActivity : ComponentActivity() {
             .build()
         previewView.display?.let { vc.targetRotation = it.rotation }
         val usedFront = front
-        discard = false; recordedMs = 0L
+        discard = false; recordedMs = 0L; paused = false
         stage = Stage.RECORDING
         show()
         recording = vc.output.prepareRecording(this, options).withAudioEnabled()

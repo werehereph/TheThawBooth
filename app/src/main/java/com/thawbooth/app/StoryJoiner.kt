@@ -45,6 +45,7 @@ class StoryJoiner(private val context: Context, private val cfg: JSONObject) {
                 // "b" keeps the whole sideways picture in a tall frame, the others fill the frame
                 effects.add(Presentation.createForWidthAndHeight(w, h,
                     if (layout == "b") Presentation.LAYOUT_SCALE_TO_FIT else Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+                effects.add(androidx.media3.effect.Contrast(0.15f))   // less faded; text is added after, so it is unchanged
                 effects.add(OverlayEffect(ImmutableList.of<TextureOverlay>(overlay)))
                 EditedMediaItem.Builder(media).setEffects(Effects(emptyList(), effects)).build()
             }

@@ -179,6 +179,7 @@ body.playing .xbtn{display:flex}
       <button class="mini" id="vStory" type="button">Story Mood</button>
     </div>
     <button class="linkbtn" id="vBack" type="button">Back</button>
+    <label class="lbl" style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="boxChk" checked> Text background</label>
   </section>
 
   <section id="panelE" hidden>
@@ -187,14 +188,15 @@ body.playing .xbtn{display:flex}
     <textarea class="field" id="eText" rows="2" maxlength="120"></textarea>
     <label class="lbl" for="eHandle">Handle</label>
     <input class="field" id="eHandle" maxlength="40" autocapitalize="none" placeholder="@yourname">
-    <label class="lbl" for="eStyle">Highlight style</label>
+    <h3 class="pt" style="font-size:17px;margin:24px 0 4px">One video</h3>
+    <button class="mini" id="eOne" type="button" style="width:100%">Edit one video</button>
+    <h3 class="pt" style="font-size:17px;margin:24px 0 4px">Multiple clips (4 to 10)</h3>
+    <label class="lbl" for="eStyle">Clip style</label>
     <select class="field" id="eStyle"><option value="classic">Classic</option><option value="alternate">Alternate</option><option value="buildup">Build up</option><option value="burst">Burst</option><option value="full">Full</option></select>
     <label class="lbl" for="eLen">Length</label>
     <select class="field" id="eLen"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="60">60 seconds</option></select>
-    <div style="display:grid;gap:8px;margin-top:12px">
-      <button class="mini" id="eMake" type="button">Make highlights</button>
-      <button class="mini" id="eOne" type="button">Edit one video</button>
-    </div>
+    <button class="mini" id="eMake" type="button" style="width:100%;margin-top:12px">Edit multiple clips</button>
+    <label class="lbl" style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="boxChk" checked> Text background</label>
   </section>
   <section id="panelStory" hidden>
     <h2 class="pt">Story Mood</h2>
@@ -212,8 +214,9 @@ body.playing .xbtn{display:flex}
     <div class="hint2" id="stPlan"></div>
     <label class="lbl" for="stText">Video text</label>
     <textarea class="field" id="stText" rows="3" maxlength="120"></textarea>
-    <div class="hint2" id="stHandle"></div>
+    <label class="lbl" for="stHandle">Handle</label><input class="field" id="stHandle" maxlength="40" autocomplete="off" autocapitalize="none" placeholder="@yourname">
     <button class="mini" id="stStart" type="button">Start</button>
+    <label class="lbl" style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="boxChk" checked> Text background</label>
   </section>
 
   <section id="panelQ" hidden>
@@ -267,6 +270,7 @@ body.playing .xbtn{display:flex}
       <input class="rng hue" id="bgHue" type="range" min="0" max="359">
       <input class="rng" id="bgLit" type="range" min="0" max="100">
       <span class="lbl" id="opLbl"></span>
+      <label class="lbl" style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="boxChk" checked> Text background</label>
       <input class="rng" id="opRng" type="range" min="0" max="100" step="5">
       <button class="linkbtn" id="ovReset" type="button"></button>
       <label class="lbl" for="footerIn" id="footerLbl"></label>
@@ -651,7 +655,7 @@ document.querySelectorAll('#orSeg button').forEach(b=>b.onclick=()=>{ ORIENT=b.d
 document.querySelectorAll('#shSeg button').forEach(b=>b.onclick=()=>{ SHAPE=b.dataset.s; LS.set('thaw.shape',SHAPE); renderShape() });
 renderFs(); renderShape();
 /* ---- question overlay colors: white text on see-through black by default ---- */
-const OV_DEF={ot:'#ffffff',bg:'#000000',op:40};
+const OV_DEF={ot:'#ffffff',bg:'#000000',op:40,box:true};
 const SWATCHES=['#ffffff','#000000','#ffc83d','#ff5c8a','#8b5cf6','#3b82f6','#1fa89a'];
 let OV=Object.assign({},OV_DEF,LS.get('thaw.overlay',null)||{});
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
@@ -667,14 +671,14 @@ function hueLit(hex){
 function renderOv(sliding){
   const root=document.documentElement.style;
   root.setProperty('--ot',OV.ot);
-  root.setProperty('--obg','rgba('+rgb(OV.bg).join(',')+','+OV.op/100+')');
+  root.setProperty('--obg','rgba('+rgb(OV.bg).join(',')+','+(OV.box===false?0:OV.op)/100+')');
   ['ot','bg'].forEach(k=>{
     const [h,l]=hueLit(OV[k]);
     if(sliding!==k){ $(k+'Hue').value=h; $(k+'Lit').value=l }
     $(k+'Lit').style.background='linear-gradient(90deg,#000,'+hsl2hex(+$(k+'Hue').value,.9,.5)+',#fff)';
     document.querySelectorAll('#'+k+'Sw button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===OV[k])));
   });
-  $('opRng').value=OV.op; $('opLbl').textContent=UI[lang].bgOpacity+': '+OV.op+'%';
+  $('opRng').value=OV.op; document.querySelectorAll('.boxChk').forEach(c=>c.checked=OV.box!==false); $('opLbl').textContent=UI[lang].bgOpacity+': '+OV.op+'%';
 }
 function setOv(k,v,sliding){ OV[k]=v; LS.set('thaw.overlay',OV); renderOv(sliding) }
 ['ot','bg'].forEach(k=>{
@@ -689,6 +693,9 @@ function setOv(k,v,sliding){ OV[k]=v; LS.set('thaw.overlay',OV); renderOv(slidin
   };
   $(k+'Lit').oninput=()=>setOv(k,hsl2hex(+$(k+'Hue').value,.9,$(k+'Lit').value/100),k);
 });
+const syncBox=()=>document.querySelectorAll('.boxChk').forEach(c=>c.checked=OV.box!==false);
+document.querySelectorAll('.boxChk').forEach(c=>c.onchange=()=>{ setOv('box',c.checked); syncBox() });
+syncBox();
 $('opRng').oninput=e=>setOv('op',+e.target.value);
 $('ovReset').onclick=()=>{ OV=Object.assign({},OV_DEF); LS.set('thaw.overlay',OV); renderOv() };
 showAges('en');
@@ -709,8 +716,8 @@ function remember(v){
   const h=cleanHandle(v); if(!h) return;
   HANDLES=[h].concat(HANDLES.filter(x=>!same(x,h))).slice(0,10); saveHandles();
 }
-function useHandle(v){ footerText=v; $('footerIn').value=v; $('vHandle').value=v; renderFs() }
-['footerIn','vHandle'].forEach(id=>{
+function useHandle(v){ footerText=v; ['footerIn','vHandle','eHandle','stHandle'].forEach(i=>$(i).value=v); document.querySelectorAll('.clrx').forEach(b=>b.hidden=!$(b.dataset.for).value); renderFs() }
+['footerIn','vHandle','eHandle','stHandle'].forEach(id=>{
   const input=$(id), list=document.createElement('div'); list.className='hlist'; list.hidden=true; input.after(list);
   const draw=()=>{
     list.innerHTML='';
@@ -744,6 +751,14 @@ if(window.ThawNative){
   $('goV').hidden=false;
   $('introWrap').hidden=false; $('shapeGroup').hidden=false;   /* the intro only exists in the app's native camera */
 }
+/* x button on the other video text boxes too */
+['eText','stText'].forEach(id=>{ const f=$(id), w=document.createElement('div'); w.className='clrw'; f.before(w);
+  w.innerHTML='<button class="clrx" type="button" data-for="'+id+'" aria-label="Clear text" hidden>\u00d7</button>'; w.prepend(f) });
+/* tapping a text box empties it (saved category editor excluded) */
+document.querySelectorAll('textarea.field,input.field').forEach(f=>{
+  if(f.id==='cQs'||f.id==='cName') return;
+  f.addEventListener('click',()=>{ if(!f.value) return; if(/Handle|footerIn/.test(f.id)) remember(f.value); f.value=''; f.dispatchEvent(new Event('input')) });
+});
 /* small x in the corner of the text and handle fields: erases at once (the handle dropdown still lists earlier handles) */
 document.querySelectorAll('.clrx').forEach(btn=>{
   const input=$(btn.dataset.for);
@@ -784,10 +799,11 @@ $('stSecs').value=ST.secs; $('stName').value=ST.name;
 $('stSecs').oninput=e=>{ ST.secs=e.target.value; LS.set('thaw.story',ST); renderStory() };
 $('stName').oninput=e=>{ ST.name=e.target.value; LS.set('thaw.story',ST) };
 $('vStory').onclick=()=>{ renderStory(); if(!$('stText').value) $('stText').value=$('vText').value;
-  const h=cleanHandle($('vHandle').value); $('stHandle').textContent=h?'Handle: '+h:'Add a handle in Vlogger Mood.'; show('panelStory') };
+  $('stText').dispatchEvent(new Event('input'));
+  remember($('vHandle').value); useHandle(''); show('panelStory') };
 $('stStart').onclick=()=>{
-  useHandle($('vHandle').value.trim()); remember(footerText);
-  window.ThawNative.story(JSON.stringify({format:ST.format,cut:stCut(),duration:stTarget(),category:ST.cat,customName:ST.name,text:$('stText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,footerSize:FS,layout:layoutCode()}));
+  useHandle($('stHandle').value.trim()); remember(footerText);
+  window.ThawNative.story(JSON.stringify({format:ST.format,cut:stCut(),duration:stTarget(),category:ST.cat,customName:ST.name,text:$('stText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.box===false?0:OV.op,footerSize:FS,layout:layoutCode()}));
 };
 /* ---- reaction video: the layout is remembered separately for upright and sideways ---- */
 const reactKey=()=>ORIENT==='l'?'thaw.reactL':'thaw.reactP';
@@ -803,7 +819,7 @@ $('vReact').onclick=()=>{ $('reactSrc').hidden=!$('reactSrc').hidden };
 function reactCfgJson(){
   LS.set('thaw.vtext',$('vText').value);
   useHandle($('vHandle').value.trim()); remember(footerText);
-  return JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,footerSize:FS,layout:ORIENT==='l'?'w':'p',react:reactPick()});
+  return JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.box===false?0:OV.op,footerSize:FS,layout:ORIENT==='l'?'w':'p',react:reactPick()});
 }
 $('rFile').onclick=()=>window.ThawNative.react(reactCfgJson());
 $('rGo').onclick=()=>window.ThawNative.reactLink($('rLink').value,reactCfgJson());
@@ -811,14 +827,14 @@ $('vBack').onclick=()=>show('stepAge');
 $('vOpen').onclick=()=>{
   LS.set('thaw.vtext',$('vText').value);
   useHandle($('vHandle').value.trim()); remember(footerText);
-  window.ThawNative.vlog(JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,footerSize:FS,layout:layoutCode()}));
+  window.ThawNative.vlog(JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.box===false?0:OV.op,footerSize:FS,layout:layoutCode()}));
 };
-$('vEdit').onclick=()=>{ $('eText').value=$('vText').value; $('eHandle').value=$('vHandle').value; show('panelE') };
+$('vEdit').onclick=()=>{ $('eText').value=$('vText').value; remember($('vHandle').value); useHandle(''); $('eText').dispatchEvent(new Event('input')); show('panelE') };
 function sendEdit(fn){
   $('vText').value=$('eText').value; useHandle($('eHandle').value.trim()); remember(footerText);
   LS.set('thaw.vtext',$('vText').value);
   useHandle($('vHandle').value.trim()); remember(footerText);
-  window.ThawNative[fn](JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,footerSize:FS,style:$('eStyle').value,secs:+$('eLen').value,layout:'auto',landLayout:SHAPE==='9x16'?'b':'w'}));
+  window.ThawNative[fn](JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.box===false?0:OV.op,footerSize:FS,style:$('eStyle').value,secs:+$('eLen').value,layout:'auto',landLayout:SHAPE==='9x16'?'b':'w'}));
 };
 $('eOne').onclick=()=>sendEdit('editVideo');
 $('eMake').onclick=()=>sendEdit('highlights');
@@ -911,7 +927,7 @@ function openRec(text,pl){
     let more=shuffle(pool.filter(x=>qs.indexOf(x)<0));
     while(qs.length<cards*PLAYERS){ if(!more.length) more=shuffle(pool); qs.push(more.shift()) }
   }
-  window.ThawNative.record(JSON.stringify({q:text,qs:qs,cards:cards,order:ORDER,same:!!SAME,cardWord:u.card,beauty:BEAUTY,intro:!!INTRO,startAnswer:u.startAnswer,introWord:u.intro,secs:REC_SECONDS,players:PLAYERS,buffer:BUFFER,playerWord:u.player,ready:u.ready,textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,accent:cs.getPropertyValue('--accent').trim(),on:cs.getPropertyValue('--on').trim(),flip:u.flip,stop:u.stop,cancel:u.cancel,footer:followText(),footerSize:FS,layout:layoutCode(),saving:'Saving your video...'}));
+  window.ThawNative.record(JSON.stringify({q:text,qs:qs,cards:cards,order:ORDER,same:!!SAME,cardWord:u.card,beauty:BEAUTY,intro:!!INTRO,startAnswer:u.startAnswer,introWord:u.intro,secs:REC_SECONDS,players:PLAYERS,buffer:BUFFER,playerWord:u.player,ready:u.ready,textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.box===false?0:OV.op,accent:cs.getPropertyValue('--accent').trim(),on:cs.getPropertyValue('--on').trim(),flip:u.flip,stop:u.stop,cancel:u.cancel,footer:followText(),footerSize:FS,layout:layoutCode(),saving:'Saving your video...'}));
 }
 window.__nativeDone=ok=>{
   if(!rActive) return;

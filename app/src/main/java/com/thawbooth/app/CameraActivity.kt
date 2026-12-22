@@ -1,5 +1,6 @@
 package com.thawbooth.app
 
+import android.widget.Toast
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -113,6 +114,7 @@ open class CameraActivity : ComponentActivity() {
     private var introWaiting = false                 // true until "Start answering" is tapped
     private var introSecs = 0.0                      // length of the free part, used to time the question text
     private var recStartMs = 0L
+    private var pausedAt = 0L   // 0 while not paused
     private val introMaxSecs = 600                   // the free part ends by itself after 10 minutes
     private lateinit var readyView: ReadyCard
     private lateinit var changeBar: FrameLayout      // strip on the bottom edge of the question box
@@ -292,6 +294,7 @@ open class CameraActivity : ComponentActivity() {
         val root = FrameLayout(this)
         root.setBackgroundColor(Color.BLACK)
         previewView = PreviewView(this).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
+        previewView.setOnClickListener { togglePause() }
         root.addView(previewView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
         // question box on screen (it is also burned into the saved video after recording)
@@ -311,8 +314,9 @@ open class CameraActivity : ComponentActivity() {
                 background = GradientDrawable().apply { setColor(if (tall) Color.BLACK else textBg); cornerRadius = dp(10).toFloat() }
             } else {
                 setTextColor(textColor)
-                setPadding(dp(20), statusH + dp(10), dp(20), dp(14))
-                background = GradientDrawable().apply { setColor(textBg) }
+                setPadding(dp(14), dp(6), dp(14), dp(10))
+                maxWidth = (resources.displayMetrics.widthPixels * 0.9f).toInt()
+                background = GradientDrawable().apply { setColor(textBg); cornerRadius = dp(10).toFloat() }
             }
         }
         changeFill = View(this).apply { setBackgroundColor(accent); pivotX = 0f; scaleX = 0f }
@@ -322,8 +326,13 @@ open class CameraActivity : ComponentActivity() {
             addView(changeFill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         qBox = FrameLayout(this)
-        qBox.addView(qView, FrameLayout.LayoutParams(if (landscape) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        qBox.addView(qView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         qBox.addView(changeBar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6), Gravity.BOTTOM))
+        // upright: a strip around the words, pushed down below the app menus
+        if (!landscape) qBox.post {
+            qBox.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+                .apply { topMargin = (resources.displayMetrics.widthPixels * 0.27f).toInt() }
+        }
         if (landscape) root.addView(qBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(16) })
         else root.addView(qBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
 
@@ -459,7 +468,7 @@ open class CameraActivity : ComponentActivity() {
             .withAudioEnabled()
             .start(ContextCompat.getMainExecutor(this)) { ev ->
                 if (ev is VideoRecordEvent.Start) {
-                    startMs = SystemClock.elapsedRealtime(); recStartMs = startMs
+                    startMs = SystemClock.elapsedRealtime(); recStartMs = startMs; pausedAt = 0L
                     handler.removeCallbacks(ticker); handler.post(ticker)
                     setButtons(true)
                 } else if (ev is VideoRecordEvent.Finalize) {
@@ -467,6 +476,15 @@ open class CameraActivity : ComponentActivity() {
                     onFinalized(ev)
                 }
             }
+    }
+
+    private fun togglePause() {
+        val r = recording ?: return
+        if (startMs == 0L) return
+        val now = SystemClock.elapsedRealtime()
+        if (pausedAt == 0L) { pausedAt = now; r.pause(); handler.removeCallbacks(ticker) }
+        else { startMs += now - pausedAt; recStartMs += now - pausedAt; pausedAt = 0L; r.resume(); handler.post(ticker) }
+        Toast.makeText(this, if (pausedAt != 0L) "Paused. Tap to continue" else "Recording", Toast.LENGTH_SHORT).show()
     }
 
     private fun onFinalized(ev: VideoRecordEvent.Finalize) {

@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
     private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             val cfg = editCfg
+            say("Processing your video. Keep the app open.")
             Thread {
                 try {
                     val raw = File(cacheDir, "edit-src.mp4").apply { delete() }

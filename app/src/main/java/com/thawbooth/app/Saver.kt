@@ -92,7 +92,7 @@ class OverlayArt(private val cfg: JSONObject, private val font: Typeface) {
                 if (text.isNotEmpty()) {
                     val inner = (w * 0.7f).toInt()
                     val pad = unit * 0.022f
-                    val l = layout(text, unit * 0.05f, color("textColor", Color.WHITE), inner, false)
+                    val l = layout(text, unit * 0.05f, color("textColor", Color.WHITE), inner, a == 0)
                     var tw = 0f
                     for (i in 0 until l.lineCount) tw = maxOf(tw, l.getLineWidth(i))
                     val boxW = tw + pad * 2
@@ -120,9 +120,14 @@ class OverlayArt(private val cfg: JSONObject, private val font: Typeface) {
             else -> {
                 val inner = (w * 0.9f).toInt()
                 if (text.isNotEmpty()) {
-                    val l = layout(text, w * 0.052f, color("textColor", Color.WHITE), inner, false)
-                    c.drawRect(0f, 0f, w.toFloat(), l.height + w * 0.08f, boxPaint)
-                    c.save(); c.translate(w * 0.05f, w * 0.04f); l.draw(c); c.restore()
+                    val l = layout(text, w * 0.052f, color("textColor", Color.WHITE), inner, a == 0)
+                    // three blank lines above the text, so app menus do not cover it
+                    val skip = if (h > w) 3f * l.height / l.lineCount else 0f
+                    var tw = 0f
+                    for (i in 0 until l.lineCount) tw = maxOf(tw, l.getLineWidth(i))
+                    val pad = w * 0.03f   // a strip just around the words
+                    c.drawRoundRect(RectF((w - tw) / 2f - pad, skip + w * 0.04f - pad / 2f, (w + tw) / 2f + pad, skip + w * 0.04f + l.height + pad / 2f), pad, pad, boxPaint)
+                    c.save(); c.translate(w * 0.05f, skip + w * 0.04f); l.draw(c); c.restore()
                 }
                 if (hasFooter) {
                     val l = layout(footer, footerPx(w), Color.WHITE, inner, true)
@@ -239,6 +244,7 @@ class SaveService : Service() {
             if (cfg.optBoolean("mirror")) effects.add(ScaleAndRotateTransformation.Builder().setScale(-1f, 1f).build())
             // sideways video in a tall frame: scale it to fit the width, the rest of the frame stays black
             if (mode == "b") effects.add(androidx.media3.effect.Presentation.createForWidthAndHeight(1080, 1920, androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT))
+            effects.add(androidx.media3.effect.Contrast(0.15f))   // less faded; text is added after, so it is unchanged
             effects.add(OverlayEffect(ImmutableList.of<TextureOverlay>(overlay)))
             val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(raw)))
                 .setEffects(Effects(emptyList(), effects)).build()
