@@ -108,13 +108,13 @@ open class StoryActivity : ComponentActivity() {
         }
 
         previewView = PreviewView(this).apply { scaleType = PreviewView.ScaleType.FIT_CENTER }
-        previewView.setOnClickListener {
-            val r = recording ?: return@setOnClickListener
-            if (stage != Stage.RECORDING) return@setOnClickListener
+        previewView.onTaps({
+            val r = recording ?: return@onTaps
+            if (stage != Stage.RECORDING) return@onTaps
             paused = !paused
             if (paused) r.pause() else r.resume()
             Toast.makeText(this, if (paused) "Paused. Tap to continue" else "Recording", Toast.LENGTH_SHORT).show()
-        }
+        }) { if (flipBtn.isShown && flipBtn.isEnabled) flipBtn.performClick() }
         guide = MoveGuide(this)
         val camera = FrameLayout(this).apply {
             addView(previewView, FrameLayout.LayoutParams(-1, -1))

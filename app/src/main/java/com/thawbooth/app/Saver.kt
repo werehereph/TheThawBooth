@@ -121,8 +121,8 @@ class OverlayArt(private val cfg: JSONObject, private val font: Typeface) {
                 val inner = (w * 0.9f).toInt()
                 if (text.isNotEmpty()) {
                     val l = layout(text, w * 0.052f, color("textColor", Color.WHITE), inner, a == 0)
-                    // two blank lines above the text, so app menus do not cover it
-                    val skip = if (h > w) 2f * l.height / l.lineCount else 0f
+                    // one and a half blank lines above the text, so app menus do not cover it
+                    val skip = if (h > w) 1.5f * l.height / l.lineCount else 0f
                     // full width strip, always at least two lines tall; one line sits in the middle
                     val lineH = l.height.toFloat() / l.lineCount
                     val boxH = maxOf(l.height.toFloat(), lineH * 2f) + w * 0.03f
@@ -244,7 +244,7 @@ class SaveService : Service() {
             if (cfg.optBoolean("mirror")) effects.add(ScaleAndRotateTransformation.Builder().setScale(-1f, 1f).build())
             // sideways video in a tall frame: scale it to fit the width, the rest of the frame stays black
             if (mode == "b") effects.add(androidx.media3.effect.Presentation.createForWidthAndHeight(1080, 1920, androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT))
-            effects.add(androidx.media3.effect.Contrast(0.06f))   // less faded; text is added after, so it is unchanged
+            effects.add(androidx.media3.effect.Contrast(if (cfg.optBoolean("mirror")) 0.12f else 0.06f))   // less faded, more for the front camera; text is added after, so it is unchanged
             effects.add(OverlayEffect(ImmutableList.of<TextureOverlay>(overlay)))
             val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(raw)))
                 .setEffects(Effects(emptyList(), effects)).build()

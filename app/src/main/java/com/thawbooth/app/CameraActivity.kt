@@ -294,7 +294,7 @@ open class CameraActivity : ComponentActivity() {
         val root = FrameLayout(this)
         root.setBackgroundColor(Color.BLACK)
         previewView = PreviewView(this).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
-        previewView.setOnClickListener { togglePause() }
+        previewView.onTaps({ togglePause() }) { if (flipBtn.isShown && flipBtn.isEnabled) flipBtn.performClick() }
         root.addView(previewView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
         // question box on screen (it is also burned into the saved video after recording)
@@ -331,7 +331,7 @@ open class CameraActivity : ComponentActivity() {
         // upright: a strip around the words, pushed down below the app menus
         if (!landscape) qBox.post {
             qBox.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP)
-                .apply { topMargin = (resources.displayMetrics.widthPixels * 0.195f).toInt() }
+                .apply { topMargin = (resources.displayMetrics.widthPixels * 0.156f).toInt() }
         }
         if (landscape) root.addView(qBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(16) })
         else root.addView(qBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
