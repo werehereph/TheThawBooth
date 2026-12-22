@@ -373,7 +373,7 @@ open class StoryActivity : ComponentActivity() {
         }
         hint.text = when {
             stage == Stage.SAVED -> "It saves in the background. You can close this and keep using the app."
-            done -> String.format("Your video will be about %.0f s (you chose %d s)", finalSeconds(), total)
+            done -> String.format("Your video will be about %.0f s - you chose %d s", finalSeconds(), total)
             stage == Stage.RECORDING -> String.format("%s. Recording %.0f of %.0f s", shot!!.move.label, recordedMs / 1000.0, limitMs / 1000.0) + if (markMs >= 0) ". Moment marked" else ""
             else -> String.format("%s. About %.0f s%s", shot!!.move.label, Math.ceil(shot.seconds + 1), if (has) ". Filmed" else "")
         }

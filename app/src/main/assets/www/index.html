@@ -188,11 +188,11 @@ body.playing .xbtn{display:flex}
     <label class="lbl" for="eHandle">Handle</label>
     <input class="field" id="eHandle" maxlength="40" autocapitalize="none" placeholder="@yourname">
     <label class="lbl" for="eStyle">Highlight style</label>
-    <select class="field" id="eStyle"><option value="classic">Classic</option><option value="full">Full</option><option value="quick">Quick cuts</option><option value="cinema">Cinematic</option></select>
-    <label class="lbl" for="eLen">Length (Full keeps whole videos)</label>
+    <select class="field" id="eStyle"><option value="classic">Classic</option><option value="alternate">Alternate</option><option value="buildup">Build up</option><option value="burst">Burst</option><option value="full">Full</option></select>
+    <label class="lbl" for="eLen">Length</label>
     <select class="field" id="eLen"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="60">60 seconds</option></select>
     <div style="display:grid;gap:8px;margin-top:12px">
-      <button class="mini" id="eMake" type="button">Make highlights (pick 4–10 videos)</button>
+      <button class="mini" id="eMake" type="button">Make highlights</button>
       <button class="mini" id="eOne" type="button">Edit one video</button>
     </div>
   </section>
@@ -253,18 +253,8 @@ body.playing .xbtn{display:flex}
     <button class="linkbtn" id="cBack" type="button"></button>
   </section>
 
-  <section id="panelS" hidden style="padding-bottom:48px">
-    <footer style="position:fixed;left:0;right:0;bottom:0;padding:10px;text-align:center;font-size:.75rem;background:#16223b;color:#fff;z-index:20">Xuni Digital | 2026</footer>
+  <section id="panelS" hidden>
     <h2 class="pt" id="sTitle"></h2>
-    <div class="group">
-      <h3>Backup</h3>
-      <div class="hint2">Saves your questions, categories, handles and settings. Choose Google Drive to keep them safe after a reinstall. Back up again after changes.</div>
-      <div style="display:grid;gap:8px;margin-top:8px">
-        <button class="mini" id="bkSave" type="button">Back up</button>
-        <button class="mini" id="bkLoad" type="button">Restore</button>
-      </div>
-      <div class="hint2" id="bkMsg" role="status"></div>
-    </div>
     <div class="group">
       <h3>Text on video</h3>
       <div id="ovPrev" aria-hidden="true"><div id="ovText"></div><div id="ovFoot"></div></div>
@@ -323,6 +313,16 @@ body.playing .xbtn{display:flex}
     </div>
     <button class="mini" id="install" type="button" hidden></button><br>
     <button class="linkbtn" id="sback" type="button"></button>
+    <div class="group">
+      <h3>Backup</h3>
+      <div class="hint2">Saves your questions, categories, handles and settings. Choose Google Drive to keep them safe after a reinstall. Back up again after changes.</div>
+      <div style="display:grid;gap:8px;margin-top:8px">
+        <button class="mini" id="bkSave" type="button">Back up</button>
+        <button class="mini" id="bkLoad" type="button">Restore</button>
+      </div>
+      <div class="hint2" id="bkMsg" role="status"></div>
+    </div>
+    <footer style="text-align:center;font-size:.75rem;opacity:.7;padding:20px 0 8px">Xuni Digital | 2026</footer>
   </section>
 </main>
 
@@ -435,7 +435,7 @@ const UI = {
       kids:['Kids','Under 12'],teens:['Teens','12 to 17'],adults:['Adults','18 and up'],
       change:'Change language',tap:'Tap to flip',answer:'Answer',pass:'Pass',flip:'Flip',wide:'Wide',fill:'Fill',stop:'Stop and save',cancel:'Cancel',saved:'Saved to your device',again:'Save again',next:'Next card',blocked:'Camera or microphone access was blocked. Allow access in your browser settings, then tap Answer again.',nocam:'Camera is not available here. Open this page over https or in a browser that supports camera access.'},
 };
-Object.assign(UI.en,{otColor:'Question text color',bgColor:'Text background color',bgOpacity:'Background opacity',ovReset:'Reset text colors',ovSample:'This is how your question will look',players:'Players per question',beauty:'Beauty effect',beautyHint:'Smooths skin and adds a soft glow to your saved video. The live camera view does not show it.',bOff:'Off',bLight:'Light',bMed:'Medium',bStrong:'Strong',aiTitle:'Need ideas? Ask ChatGPT',aiHint:'Type a theme, pick who it is for and how many questions. ChatGPT opens with the request ready. Copy its answer and paste it in the box below.',aiTheme:'Theme, e.g. Christmas party',aiAge:'Who is it for?',aiCountLbl:'How many questions?',aiOpen:'Open ChatGPT',aiCopy:'Copy the request only',aiCopied:'Request copied. If ChatGPT does not fill it in, paste it there.',aiNeed:'Type a theme first.',cardsPer:'Cards per video',cardsHint:'Cards are picked at random. Everything is saved as one video.',card:'Card',buffer:'Pause between players',none:'None',player:'Player',ready:'Get ready',recTime:'Recording time',questions:'Questions',settings:'Settings',back:'Back',add:'Add',addPh:'Type a new question',del:'Delete',reset:'Reset to the original questions',resetConfirm:'Reset all questions to the originals? Questions you added will be removed.',theme:'Color scheme',footer:'Your handle',footerPh:'@yourhandle',footerHint:'Shown at the bottom of your videos as "follow @yourhandle". Leave it empty to show nothing.',cats:'My categories',catName:'Category name',catQs:'Questions',catPaste:'Paste your questions, separated by commas',catHint:'Separate the questions with commas (or new lines). A comma inside a question will split it in two.',catSave:'Save category',catUpdate:'Update category',catCancel:'Cancel edit',catEdit:'Edit',catNone:'No categories yet.',catDel:'Delete this category?',catNeed:'Add a category name and at least one question.',catChoose:'Which questions do you want?',general:'General questions',generalDef:'Default',install:'Install app',empty:'No questions here yet. Add some under Questions.',count:'questions'});
+Object.assign(UI.en,{otColor:'Question text color',bgColor:'Text background color',bgOpacity:'Background opacity',ovReset:'Reset text colors',ovSample:'This is how your question will look',players:'Players per question',beauty:'Beauty effect',beautyHint:'Smooths skin and adds a soft glow to your saved video. The live camera view does not show it.',bOff:'Off',bLight:'Light',bMed:'Medium',bStrong:'Strong',aiTitle:'Need ideas? Ask ChatGPT',aiHint:'Type a theme, pick who it is for and how many questions. ChatGPT opens with the request ready. Copy its answer and paste it in the box below.',aiTheme:'Theme, e.g. Christmas party',aiAge:'Who is it for?',aiCountLbl:'How many questions?',aiOpen:'Open ChatGPT',aiCopy:'Copy the request only',aiCopied:'Request copied. If ChatGPT does not fill it in, paste it there.',aiNeed:'Type a theme first.',cardsPer:'Cards per video',cardsHint:'Cards are picked at random. Everything is saved as one video.',card:'Card',buffer:'Pause between players',none:'None',player:'Player',ready:'Get ready',recTime:'Recording time',questions:'Questions',settings:'Settings',back:'Back',add:'Add',addPh:'Type a new question',del:'Delete',reset:'Reset to the original questions',resetConfirm:'Reset all questions to the originals? Questions you added will be removed.',theme:'Color scheme',footer:'Your handle',footerPh:'@yourhandle',footerHint:'Shown at the bottom of your videos as "follow @yourhandle". Leave it empty to show nothing.',cats:'My categories',catName:'Category name',catQs:'Questions',catPaste:'Paste your questions, separated by commas',catHint:'Separate the questions with commas. A comma inside a question will split it in two.',catSave:'Save category',catUpdate:'Update category',catCancel:'Cancel edit',catEdit:'Edit',catNone:'No categories yet.',catDel:'Delete this category?',catNeed:'Add a category name and at least one question.',catChoose:'Which questions do you want?',general:'General questions',generalDef:'Default',install:'Install app',empty:'No questions here yet. Add some under Questions.',count:'questions'});
 Object.assign(UI.en,{intro:'Introduction',introHint:'Off by default. When on, tapping Answer starts recording right away with no timer, so you can introduce yourself. Tap Start answering when you are ready and the time for each question begins.',introOn:'On',introOff:'Off',startAnswer:'Start answering'});
 const $ = id => document.getElementById(id);
 const card=$('card'), front=$('front'), back=$('back');

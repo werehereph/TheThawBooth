@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
     /** Vlogger Mood: pick a video from the gallery, it is queued with the text and handle and saved as a new video. */
     private val many = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isEmpty()) return@registerForActivityResult
-        if (uris.size !in 4..10) say("Pick 4 to 10 videos (you picked ${uris.size}).") else highlights(uris)
+        if (uris.size !in 4..10) say("Pick 4 to 10 videos.") else highlights(uris)
     }
 
     private fun highlights(uris: List<Uri>) {
@@ -57,20 +57,26 @@ class MainActivity : ComponentActivity() {
         val clips = ArrayList<Clip>()
         if (style == "full") uris.forEachIndexed { i, u -> clips.add(Clip(u, lengths[i], false, 0L, lengths[i])) }
         else {
-            val piece = when (style) { "quick" -> 1200L; "cinema" -> maxOf(4000L, target / uris.size); else -> target / uris.size }
-            // every video appears at least once; quick cuts go round again to fill the length
-            val count = maxOf(uris.size, (target / piece).toInt())
-            val rounds = (count + uris.size - 1) / uris.size
-            for (n in 0 until count) {
-                val i = n % uris.size
-                val cut = minOf(piece, lengths[i])
-                val start = (lengths[i] - cut) * (n / uris.size + 1) / (rounds + 1)
+            val n = uris.size
+            val count = when (style) {
+                "alternate" -> maxOf(n, (target / 2500L).toInt())
+                "buildup" -> maxOf(n * 2, (target / 2500L).toInt())
+                "burst" -> maxOf(n, (target / 800L).toInt())
+                else -> n
+            }
+            val rounds = (count + n - 1) / n
+            for (k in 0 until count) {
+                val i = k % n
+                // build up starts with long pieces and gets faster towards the end
+                val weight = if (style == "buildup") 1.5 - k.toDouble() / (count - 1) else 1.0
+                val cut = minOf((target * weight / count).toLong(), lengths[i])
+                val start = (lengths[i] - cut) * (k / n + 1) / (rounds + 1)
                 clips.add(Clip(uris[i], lengths[i], false, start, cut))
             }
         }
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         say("Making your highlights. Keep the app open.")
-        StoryJoiner(applicationContext, cfg.put("layout", if (cfg.optString("landLayout") == "w") "w" else "p")).join(clips) { out ->
+        StoryJoiner(applicationContext, cfg).join(clips) { out ->
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             say(if (out != null) "Done editing. Check your gallery" else "The video could not be made. Try other videos.")
         }
@@ -205,7 +211,13 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun highlights(cfg: String) {
-            runOnUiThread { editCfg = cfg; many.launch("video/*") }
+            runOnUiThread {
+                android.app.AlertDialog.Builder(this@MainActivity).setTitle("Video shape")
+                    .setItems(arrayOf("Portrait", "Landscape")) { _, which ->
+                        editCfg = JSONObject(cfg).put("layout", if (which == 1) "w" else "p").toString()
+                        many.launch("video/*")
+                    }.show()
+            }
         }
 
         @JavascriptInterface
