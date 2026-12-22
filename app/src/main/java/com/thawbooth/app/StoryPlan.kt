@@ -92,7 +92,7 @@ object StoryPlan {
         val target = targetSecs.coerceIn(10, 600)
         // cut -1 to -4 picks a rhythm: L is a long shot (about 6 s), S a 2 s one
         val rhythm = listOf("LSSL", "LS", "SSL", "LSSSL")[(-cut - 1).coerceIn(0, 3)]
-        val average = rhythm.sumOf { if (it == 'S') 2 else 6 }.toFloat() / rhythm.length
+        val average: Float = (rhythm.length * 6 - rhythm.count { it == 'S' } * 4).toFloat() / rhythm.length
         val count = if (highlights && cut < 0) Math.round(target / average).coerceIn(4, 60) else if (highlights && cut > 0) Math.round(target.toFloat() / cut).coerceIn(3, 60) else if (highlights) Math.round(target / 6f).coerceIn(3, 18) else Math.round(target / 3f).coerceIn(4, 30)
         val all = shots(category, name)
         val middle = all.subList(1, all.size - 1)
