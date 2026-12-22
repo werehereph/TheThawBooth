@@ -18,7 +18,7 @@ import org.json.JSONObject
 import java.io.File
 
 /** One filmed shot: recorded a little longer than needed, so the start and end can be trimmed off. */
-class Clip(val uri: Uri, val recordedMs: Long, val front: Boolean)
+class Clip(val uri: Uri, val recordedMs: Long, val front: Boolean, var startMs: Long, var cutMs: Long)
 
 /** Trims each clip to its planned length and joins them into one video with the text and handle. */
 @OptIn(UnstableApi::class)
@@ -26,7 +26,7 @@ class StoryJoiner(private val context: Context, private val cfg: JSONObject) {
     private var transformer: Transformer? = null
 
     /** Call on the main thread. done(null) means it failed; otherwise the new video is in the gallery. */
-    fun join(clips: List<Pair<Clip, Long>>, done: (Uri?) -> Unit) {
+    fun join(clips: List<Clip>, done: (Uri?) -> Unit) {
         val out = File(context.cacheDir, "story.mp4").apply { delete() }
         try {
             val layout = cfg.optString("layout", "p")
@@ -34,9 +34,9 @@ class StoryJoiner(private val context: Context, private val cfg: JSONObject) {
             val h = if (layout == "w") 1080 else 1920
             val art = OverlayArt(cfg, Typeface.createFromAsset(context.assets, "fonts/Poppins-SemiBold.ttf"))
             val overlay = BitmapOverlay.createStaticBitmapOverlay(art.frame(w, h, cfg.optString("text").trim(), true, layout))
-            val items = clips.map { (clip, wantedMs) ->
-                val length = minOf(wantedMs, clip.recordedMs)
-                val start = minOf(500L, clip.recordedMs - length)
+            val items = clips.map { clip ->
+                val length = clip.cutMs
+                val start = clip.startMs
                 val media = MediaItem.Builder().setUri(clip.uri).setClippingConfiguration(
                     MediaItem.ClippingConfiguration.Builder().setStartPositionMs(start).setEndPositionMs(start + length).build()
                 ).build()

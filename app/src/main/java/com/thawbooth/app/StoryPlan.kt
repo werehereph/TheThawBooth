@@ -87,10 +87,13 @@ object StoryPlan {
     }
 
     /** Montage: many quick shots. Highlights: fewer, longer shots of the key moments. */
-    fun plan(format: String, targetSecs: Int, category: String, name: String = ""): List<PlannedShot> {
+    fun plan(format: String, targetSecs: Int, category: String, name: String = "", cut: Int = 0): List<PlannedShot> {
         val highlights = format == "highlights"
         val target = targetSecs.coerceIn(10, 600)
-        val count = if (highlights) Math.round(target / 6f).coerceIn(3, 18) else Math.round(target / 3f).coerceIn(4, 30)
+        // cut -1 to -4 picks a rhythm: L is a long shot (about 6 s), S a 2 s one
+        val rhythm = listOf("LSSL", "LS", "SSL", "LSSSL")[(-cut - 1).coerceIn(0, 3)]
+        val average = rhythm.sumOf { if (it == 'S') 2 else 6 }.toFloat() / rhythm.length
+        val count = if (highlights && cut < 0) Math.round(target / average).coerceIn(4, 60) else if (highlights && cut > 0) Math.round(target.toFloat() / cut).coerceIn(3, 60) else if (highlights) Math.round(target / 6f).coerceIn(3, 18) else Math.round(target / 3f).coerceIn(4, 30)
         val all = shots(category, name)
         val middle = all.subList(1, all.size - 1)
         val wanted = count - 2
@@ -106,10 +109,16 @@ object StoryPlan {
             round++
         }
         picks.sortWith(compareBy({ it.first }, { it.second }))
-        val seconds = target.toDouble() / count
+        val seconds = if (highlights && cut > 0) cut.toDouble() else target.toDouble() / count
         fun planned(s: Shot, again: Int) =
             if (again == 0) PlannedShot(s.text, s.move, seconds)
             else PlannedShot(AGAIN[(again - 1) % AGAIN.size] + s.text, Move.values()[(s.move.ordinal + again) % Move.values().size], seconds)
-        return listOf(planned(all.first(), 0)) + picks.map { planned(middle[it.first], it.second) } + planned(all.last(), 0)
+        val story = listOf(planned(all.first(), 0)) + picks.map { planned(middle[it.first], it.second) } + planned(all.last(), 0)
+        if (!highlights || cut >= 0) return story
+        // the rhythm repeats; the video always closes on a long shot
+        fun isShort(i: Int) = i != story.lastIndex && rhythm[i % rhythm.length] == 'S'
+        val shorts = story.indices.count { isShort(it) }
+        val long = (target - shorts * 2.0) / (story.size - shorts)
+        return story.mapIndexed { i, s -> PlannedShot(s.text, s.move, if (isShort(i)) 2.0 else long) }
     }
 }

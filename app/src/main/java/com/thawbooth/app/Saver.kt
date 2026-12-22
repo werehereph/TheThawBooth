@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.*
 import android.provider.MediaStore
 import android.text.*
+import android.widget.Toast
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.effect.*
@@ -33,6 +34,12 @@ object Saver {
         val id = System.currentTimeMillis().toString()
         raw.renameTo(File(dir(c), "$id.mp4"))
         File(dir(c), "$id.json").writeText(JSONObject(cfg).put("mirror", mirror).put("tag", tag).toString())
+    }
+    fun addStory(c: Context, clips: List<Clip>, cfg: String) {
+        val list = org.json.JSONArray()
+        for (k in clips) list.put(JSONObject().put("uri", k.uri.toString()).put("ms", k.recordedMs)
+            .put("front", k.front).put("start", k.startMs).put("cut", k.cutMs))
+        File(dir(c), "${System.currentTimeMillis()}.json").writeText(JSONObject(cfg).put("story", list).toString())
     }
     fun kick(c: Context) {
         if (pending(c).isNotEmpty()) try { c.startForegroundService(Intent(c, SaveService::class.java)) } catch (e: Exception) { }
@@ -131,6 +138,7 @@ class OverlayArt(private val cfg: JSONObject, private val font: Typeface) {
 class SaveService : Service() {
     private var busy = false
     private var transformer: Transformer? = null
+    private var joiner: StoryJoiner? = null
     override fun onBind(i: Intent?): IBinder? = null
 
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
@@ -152,7 +160,31 @@ class SaveService : Service() {
         export(job, true)
     }
 
+    private fun story(job: File) {
+        val cfg = JSONObject(job.readText())
+        val a = cfg.getJSONArray("story")
+        val clips = (0 until a.length()).map { a.getJSONObject(it) }.map {
+            Clip(Uri.parse(it.getString("uri")), it.getLong("ms"), it.getBoolean("front"), it.getLong("start"), it.getLong("cut"))
+        }
+        // counted before starting, so a story that crashes the app is not retried for ever
+        val tries = cfg.optInt("tries") + 1
+        job.writeText(cfg.put("tries", tries).toString())
+        val j = StoryJoiner(applicationContext, cfg)
+        joiner = j
+        j.join(clips) { uri ->
+            if (uri != null || tries >= 3) {
+                job.delete()
+                if (uri == null) {
+                    Toast.makeText(applicationContext, "Your story could not be made. The clips are in your gallery.", Toast.LENGTH_LONG).show()
+                    Saver.listener?.invoke(-1)
+                }
+                next()
+            } else { busy = false; stopSelf() }          // stays queued for the next try
+        }
+    }
+
     private fun export(job: File, withBeauty: Boolean) {
+        if (withBeauty && JSONObject(job.readText()).has("story")) { story(job); return }
         val raw = File(job.path.removeSuffix(".json") + ".mp4")
         val out = File(cacheDir, "out.mp4").apply { delete() }
         if (!raw.exists()) { job.delete(); next(); return }
@@ -249,7 +281,7 @@ class SaveService : Service() {
     }
 
     override fun onDestroy() {
-        try { if (busy) transformer?.cancel() } catch (e: Exception) { }
+        try { if (busy) { transformer?.cancel(); joiner?.cancel() } } catch (e: Exception) { }
         super.onDestroy()
     }
 }

@@ -170,6 +170,13 @@ body.playing .xbtn{display:flex}
     <div class="seg" id="reactSeg"><button type="button" data-s="split"></button><button type="button" data-s="pip">Face in a circle</button></div>
     <button class="mini" id="vReact" type="button">Reaction Video</button>
     <div class="hint2" id="reactHint"></div>
+    <div id="reactSrc" hidden>
+      <span class="lbl">Which video are you reacting to?</span>
+      <button class="mini" id="rFile" type="button">Video on this phone</button>
+      <input class="field" id="rLink" type="url" placeholder="Paste a YouTube or video link" autocomplete="off">
+      <button class="mini" id="rGo" type="button">Use this link</button>
+      <div class="hint2">A link to a video file works like a phone video. YouTube and other pages play on screen while only you are recorded. Some services block this.</div>
+    </div>
     <button class="linkbtn" id="vBack" type="button">Back</button>
   </section>
 
@@ -178,6 +185,8 @@ body.playing .xbtn{display:flex}
     <span class="lbl">Story format</span>
     <div class="seg" id="stFormat"><button type="button" data-s="montage">Montage</button><button type="button" data-s="highlights">Highlights</button></div>
     <div class="hint2" id="stFormatHint"></div>
+    <div id="stCutWrap" hidden><span class="lbl">Highlight recording</span>
+    <div class="seg" id="stCut"><button type="button" data-s="full">Original (full shots)</button><button type="button" data-s="mix">Classic: long, short, short, long</button><button type="button" data-s="alt">Back and forth: long, short</button><button type="button" data-s="build">Build-up: short, short, long</button><button type="button" data-s="burst">Burst: long, 3 short, long</button><button type="button" data-s="2">Quick cuts 2 s</button><button type="button" data-s="3">Quick cuts 3 s</button></div></div>
     <span class="lbl">Final video length</span>
     <div class="seg" id="stDur"><button type="button" data-s="15">15 s</button><button type="button" data-s="30">30 s</button><button type="button" data-s="60">60 s</button><button type="button" data-s="120">2 min</button><button type="button" data-s="180">3 min</button><button type="button" data-s="custom">Custom</button></div>
     <input class="field" id="stSecs" type="number" inputmode="numeric" min="10" max="600" placeholder="Seconds, 10 to 600" hidden>
@@ -185,6 +194,9 @@ body.playing .xbtn{display:flex}
     <div class="seg" id="stCat"><button type="button" data-s="food">Restaurant / Food</button><button type="button" data-s="travel">Places / Travel</button><button type="button" data-s="activity">Amusement Parks / Activities</button><button type="button" data-s="hotel">Hotel / Accommodation</button><button type="button" data-s="event">Events / Celebrations</button><button type="button" data-s="ootd">OOTD / Fashion</button><button type="button" data-s="self">Self / Personal Vlog</button><button type="button" data-s="custom">Custom / Other</button></div>
     <input class="field" id="stName" maxlength="40" autocomplete="off" placeholder="What are you filming?" hidden>
     <div class="hint2" id="stPlan"></div>
+    <label class="lbl" for="stText">Text on top of the video</label>
+    <textarea class="field" id="stText" rows="3" maxlength="120"></textarea>
+    <div class="hint2" id="stHandle"></div>
     <button class="mini" id="stStart" type="button">Start</button>
   </section>
 
@@ -718,30 +730,38 @@ document.querySelectorAll('.clrx').forEach(btn=>{
 $('goV').onclick=()=>{
   LS.set('thaw.vtext','');
   $('vText').value=''; useHandle('');
+  $('stText').value=''; $('rLink').value=''; $('reactSrc').hidden=true;
   $('vText').dispatchEvent(new Event('input')); $('vHandle').dispatchEvent(new Event('input'));
   renderReact();
   show('panelV');
 };
 /* ---- story mode setup ---- */
-const ST=Object.assign({format:'montage',dur:'30',secs:'',cat:'food',name:''},LS.get('thaw.story',null)||{});
+const ST=Object.assign({format:'montage',cut:'full',dur:'30',secs:'',cat:'food',name:''},LS.get('thaw.story',null)||{});
 /* same shot counts as StoryPlan.kt */
 const stTarget=()=>Math.min(600,Math.max(10,Math.round(+(ST.dur==='custom'?ST.secs:ST.dur))||30));
+const stCut=()=>ST.format==='highlights'&&ST.cut!=='full'?({mix:-1,alt:-2,build:-3,burst:-4}[ST.cut]||+ST.cut):0;
+const RHYTHMS=['LSSL','LS','SSL','LSSSL'];   /* same as StoryPlan.kt */
+const rhythmCount=(t,p)=>Math.min(60,Math.max(4,Math.round(t*p.length/[...p].reduce((a,c)=>a+(c==='S'?2:6),0))));
 function renderStory(){
-  [['stFormat',ST.format],['stDur',ST.dur],['stCat',ST.cat]].forEach(([id,v])=>document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===v))));
+  [['stFormat',ST.format],['stDur',ST.dur],['stCat',ST.cat],['stCut',ST.cut]].forEach(([id,v])=>document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===v))));
   const hi=ST.format==='highlights', t=stTarget();
-  const n=hi?Math.min(18,Math.max(3,Math.round(t/6))):Math.min(30,Math.max(4,Math.round(t/3)));
+  const q=stCut();
+  $('stCutWrap').hidden=!hi;
+  const pat=q<0?RHYTHMS[-q-1]:'';
+  const n=q<0?rhythmCount(t,pat):q?Math.min(60,Math.max(3,Math.round(t/q))):hi?Math.min(18,Math.max(3,Math.round(t/6))):Math.min(30,Math.max(4,Math.round(t/3)));
   $('stFormatHint').textContent=hi?'Fewer, longer shots of the most memorable moments.':'Many quick, good-looking shots joined together.';
   $('stSecs').hidden=ST.dur!=='custom'; $('stName').hidden=ST.cat!=='custom';
-  $('stPlan').textContent=n+' shots of about '+Math.round(t/n)+' seconds each make a '+t+' second video.';
+  $('stPlan').textContent=q<0?n+' shots make a '+t+' second video: '+Array.from({length:n},(_,i)=>i<n-1&&pat[i%pat.length]==='S'?'short':'long').join(', ')+'.':n+' shots of about '+(q||Math.round(t/n))+' seconds each make a '+(q?n*q:t)+' second video.';
 }
-[['stFormat','format'],['stDur','dur'],['stCat','cat']].forEach(([id,key])=>document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{ ST[key]=b.dataset.s; LS.set('thaw.story',ST); renderStory() }));
+[['stFormat','format'],['stDur','dur'],['stCat','cat'],['stCut','cut']].forEach(([id,key])=>document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{ ST[key]=b.dataset.s; LS.set('thaw.story',ST); renderStory() }));
 $('stSecs').value=ST.secs; $('stName').value=ST.name;
 $('stSecs').oninput=e=>{ ST.secs=e.target.value; LS.set('thaw.story',ST); renderStory() };
 $('stName').oninput=e=>{ ST.name=e.target.value; LS.set('thaw.story',ST) };
-$('vStory').onclick=()=>{ renderStory(); show('panelStory') };
+$('vStory').onclick=()=>{ renderStory(); if(!$('stText').value) $('stText').value=$('vText').value;
+  const h=cleanHandle($('vHandle').value); $('stHandle').textContent=h?'Follow handle: '+h+' (from Vlogger Mood)':'To show a follow handle, add it on the Vlogger Mood page.'; show('panelStory') };
 $('stStart').onclick=()=>{
   useHandle($('vHandle').value.trim()); remember(footerText);
-  window.ThawNative.story(JSON.stringify({format:ST.format,duration:stTarget(),category:ST.cat,customName:ST.name,text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,footerSize:FS,layout:layoutCode()}));
+  window.ThawNative.story(JSON.stringify({format:ST.format,cut:stCut(),duration:stTarget(),category:ST.cat,customName:ST.name,text:$('stText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,footerSize:FS,layout:layoutCode()}));
 };
 /* ---- reaction video: the layout is remembered separately for upright and sideways ---- */
 const reactKey=()=>ORIENT==='l'?'thaw.reactL':'thaw.reactP';
@@ -756,11 +776,14 @@ function renderReact(){
   $('reactHint').textContent=where+' Pick a video from your gallery, then tap Record. Use headphones to avoid echo. Your text and handle are added, and you can tap the screen to pause the video.';
 }
 document.querySelectorAll('#reactSeg button').forEach(b=>b.onclick=()=>{ LS.set(reactKey(),b.dataset.s); renderReact() });
-$('vReact').onclick=()=>{
+$('vReact').onclick=()=>{ $('reactSrc').hidden=!$('reactSrc').hidden };
+function reactCfgJson(){
   LS.set('thaw.vtext',$('vText').value);
   useHandle($('vHandle').value.trim()); remember(footerText);
-  window.ThawNative.react(JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,footerSize:FS,layout:ORIENT==='l'?'w':'p',react:reactPick()}));
-};
+  return JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,footerSize:FS,layout:ORIENT==='l'?'w':'p',react:reactPick()});
+}
+$('rFile').onclick=()=>window.ThawNative.react(reactCfgJson());
+$('rGo').onclick=()=>window.ThawNative.reactLink($('rLink').value,reactCfgJson());
 $('vBack').onclick=()=>show('stepAge');
 $('vOpen').onclick=()=>{
   LS.set('thaw.vtext',$('vText').value);
@@ -778,7 +801,8 @@ toast.hidden=true; document.body.appendChild(toast);
 let wasSaving=false;
 window.__saving=n=>{
   clearTimeout(toast.t);
-  if(n>0){ wasSaving=true; toast.textContent='Saving video'+(n>1?'s ('+n+')':'')+'...'; toast.hidden=false }
+  if(n<0){ wasSaving=false; toast.hidden=true }
+  else if(n>0){ wasSaving=true; toast.textContent='Saving video'+(n>1?'s ('+n+')':'')+'...'; toast.hidden=false }
   else if(wasSaving){ wasSaving=false; toast.textContent='Saved to gallery'; toast.hidden=false; toast.t=setTimeout(()=>toast.hidden=true,3000) }
 };
 

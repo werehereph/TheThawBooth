@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -27,7 +28,7 @@ import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
 
-private enum class Stage { READY, COUNTDOWN, RECORDING, JOINING, SAVED }
+private enum class Stage { READY, COUNTDOWN, RECORDING, SAVED }
 
 /** Story Mode: a "vlog director" that walks through the planned shots and joins them into one video. */
 open class StoryActivity : ComponentActivity() {
@@ -46,7 +47,13 @@ open class StoryActivity : ComponentActivity() {
     private var recording: Recording? = null
     private var discard = false
     private var recordedMs = 0L
-    private var joiner: StoryJoiner? = null
+    private var highlights = false
+    private var quick = false                    // this take is a 3 second quick cut
+    private var markMs = -1L                     // when "Keep this moment" was tapped
+    private var limitMs = 0L
+    private lateinit var quickBtn: Button
+    private lateinit var markBtn: Button
+    private lateinit var cutBtn: Button
 
     private lateinit var previewView: PreviewView
     private lateinit var guide: MoveGuide
@@ -75,9 +82,10 @@ open class StoryActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         cfg = JSONObject(intent.getStringExtra("cfg") ?: "{}")
         landscape = cfg.optString("layout", "p") != "p"
-        shots = StoryPlan.plan(cfg.optString("format"), cfg.optInt("duration", 30), cfg.optString("category"), cfg.optString("customName"))
+        shots = StoryPlan.plan(cfg.optString("format"), cfg.optInt("duration", 30), cfg.optString("category"), cfg.optString("customName"), cfg.optInt("cut"))
         clips = arrayOfNulls(shots.size)
         front = cfg.optString("category") == "self"
+        highlights = cfg.optString("format") == "highlights"
 
         fun label(size: Float, color: Int = Color.WHITE) = TextView(this).apply { textSize = size; setTextColor(color); gravity = Gravity.CENTER }
         fun button(text: String, color: Int = Color.parseColor("#16223B")) = Button(this).apply {
@@ -92,6 +100,11 @@ open class StoryActivity : ComponentActivity() {
         mainBtn = button("Record", Color.parseColor("#FFC83D")).apply { textSize = 18f }
         backBtn = button("Back"); redoBtn = button("Redo last"); skipBtn = button("Skip")
         flipBtn = button("Flip"); exitBtn = button("Exit")
+        quickBtn = button("Quick cut 3 s"); markBtn = button("\u2605 Keep this moment"); cutBtn = button("Pick cut")
+        val cuts = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            for (b in listOf(quickBtn, markBtn, cutBtn)) addView(b, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(3); marginEnd = dp(3) })
+        }
 
         previewView = PreviewView(this).apply { scaleType = PreviewView.ScaleType.FIT_CENTER }
         guide = MoveGuide(this)
@@ -114,6 +127,7 @@ open class StoryActivity : ComponentActivity() {
             addView(line, LinearLayout.LayoutParams(-1, -2))
             addView(hint, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(8) })
             addView(mainBtn, LinearLayout.LayoutParams(-2, dp(48)))
+            addView(cuts, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             addView(small, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
         // the instructions sit beside or below the picture, never on top of it
@@ -142,7 +156,10 @@ open class StoryActivity : ComponentActivity() {
 
         mainBtn.setOnClickListener { onMain() }
         backBtn.setOnClickListener { index--; show() }
-        redoBtn.setOnClickListener { index--; startCountdown() }
+        redoBtn.setOnClickListener { index--; quick = false; startCountdown() }
+        quickBtn.setOnClickListener { quick = true; startCountdown() }
+        markBtn.setOnClickListener { markMs = recordedMs; show() }
+        cutBtn.setOnClickListener { pickCut(if (index < shots.size && clips[index] != null) index else index - 1) }
         skipBtn.setOnClickListener {
             index = if (index < shots.size) index + 1 else clips.indexOfFirst { it == null }
             show()
@@ -185,11 +202,10 @@ open class StoryActivity : ComponentActivity() {
 
     private fun onMain() {
         when (stage) {
-            Stage.READY -> if (index < shots.size) startCountdown() else makeVideo()
+            Stage.READY -> if (index < shots.size) { quick = false; startCountdown() } else makeVideo()
             Stage.COUNTDOWN -> { ui.removeCallbacks(tick); stage = Stage.READY; show() }
             Stage.RECORDING -> { discard = true; recording?.stop(); mainBtn.isEnabled = false }
             Stage.SAVED -> finish()
-            Stage.JOINING -> {}
         }
     }
 
@@ -212,6 +228,8 @@ open class StoryActivity : ComponentActivity() {
     private fun record() {
         val vc = capture ?: return
         val shot = shots[index]
+        limitMs = if (quick) 4000L else (shot.seconds * 1000).toLong() + 1000L
+        markMs = -1L
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, "ThawClip-${System.currentTimeMillis()}-shot${index + 1}")
             put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
@@ -219,7 +237,7 @@ open class StoryActivity : ComponentActivity() {
         }
         val options = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
             .setContentValues(values)
-            .setDurationLimitMillis((shot.seconds * 1000).toLong() + 1000L)
+            .setDurationLimitMillis(limitMs)
             .build()
         previewView.display?.let { vc.targetRotation = it.rotation }
         val usedFront = front
@@ -239,7 +257,11 @@ open class StoryActivity : ComponentActivity() {
                     stage = Stage.READY
                     if (!discard && ok && length > 500) {
                         clips[index]?.let { delete(it) }          // the retake replaces the old one
-                        clips[index] = Clip(uri, length, usedFront)
+                        val wanted = if (quick || markMs >= 0) 3000L else (shot.seconds * 1000).toLong()
+                        val cut = minOf(wanted, length)
+                        // a marked moment keeps 2 s before the tap and 1 s after it
+                        val from = if (markMs >= 0) markMs - 2000 else 500L
+                        clips[index] = Clip(uri, length, usedFront, from.coerceIn(0L, length - cut), cut)
                         index++
                         if ((index until shots.size).all { clips[it] != null }) index = shots.size
                     } else {
@@ -255,31 +277,71 @@ open class StoryActivity : ComponentActivity() {
 
     private fun filmed() = clips.count { it != null }
 
-    private fun finalSeconds() = shots.indices.sumOf { i -> clips[i]?.let { minOf(shots[i].seconds, it.recordedMs / 1000.0) } ?: 0.0 }
+    private fun finalSeconds() = clips.sumOf { it?.cutMs ?: 0L } / 1000.0
 
-    private fun makeVideo() {
-        val list = shots.indices.mapNotNull { i -> clips[i]?.let { it to (shots[i].seconds * 1000).toLong() } }
-        if (list.isEmpty()) return
-        stage = Stage.JOINING
-        provider?.unbindAll(); capture = null
-        show()
-        val j = StoryJoiner(applicationContext, cfg)
-        joiner = j
-        j.join(list) { uri ->
-            if (!isDestroyed) {
-                if (uri != null) stage = Stage.SAVED
-                else {
-                    stage = Stage.READY; index = shots.size
-                    startCamera()
-                    Toast.makeText(this, "The video could not be made. Your clips are in the gallery.", Toast.LENGTH_LONG).show()
-                }
-                show()
+    /** Choose which 2 or 3 seconds of a filmed shot go into the video; the choice plays in a loop. */
+    private fun pickCut(i: Int) {
+        val clip = clips.getOrNull(i) ?: return
+        var start = clip.startMs
+        var length = clip.cutMs
+        var player: MediaPlayer? = null
+        val video = VideoView(this)
+        val text = TextView(this).apply { gravity = Gravity.CENTER }
+        val bar = SeekBar(this)
+        fun seek() { player?.seekTo(start, MediaPlayer.SEEK_CLOSEST) }
+        fun update() {
+            bar.max = (clip.recordedMs - length).toInt()
+            start = start.coerceIn(0L, clip.recordedMs - length)
+            bar.progress = start.toInt()
+            text.text = String.format("Keeps %.1f s to %.1f s", start / 1000.0, (start + length) / 1000.0)
+            seek()
+        }
+        val lengths = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL; gravity = Gravity.CENTER }
+        val full = minOf((shots[i].seconds * 1000).toLong(), clip.recordedMs)
+        for ((name, ms) in listOf("2 s" to 2000L, "3 s" to 3000L, "Full shot" to full)) {
+            lengths.addView(RadioButton(this).apply {
+                this.text = name
+                setOnClickListener { length = minOf(ms, clip.recordedMs); update() }
+            })
+        }
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar, p: Int, user: Boolean) { if (user) { start = p.toLong(); update() } }
+            override fun onStartTrackingTouch(s: SeekBar) {}
+            override fun onStopTrackingTouch(s: SeekBar) {}
+        })
+        val loop = object : Runnable {
+            override fun run() {
+                if (video.currentPosition >= start + length) seek()
+                ui.postDelayed(this, 50)
             }
         }
+        video.setOnPreparedListener { player = it; it.isLooping = true; update(); video.start(); ui.post(loop) }
+        video.setVideoURI(clip.uri)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            addView(video, LinearLayout.LayoutParams(-2, dp(if (landscape) 140 else 320)))
+            addView(lengths); addView(bar, LinearLayout.LayoutParams(-1, -2)); addView(text)
+        }
+        AlertDialog.Builder(this).setTitle("Pick the cut").setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton("Use this") { _, _ -> clip.startMs = start; clip.cutMs = length; show() }
+            .setNegativeButton("Cancel", null)
+            .setOnDismissListener { ui.removeCallbacks(loop); video.stopPlayback() }
+            .show()
+    }
+
+    /** Queues the story for the background saver, so the rest of the app stays usable. */
+    private fun makeVideo() {
+        val list = clips.filterNotNull()
+        if (list.isEmpty()) return
+        stage = Stage.SAVED
+        provider?.unbindAll(); capture = null
+        Saver.addStory(applicationContext, list, cfg.toString())
+        Saver.cameraBusy = false
+        Saver.kick(applicationContext)
+        show()
     }
 
     private fun askExit() {
-        if (stage == Stage.JOINING) { Toast.makeText(this, "Please wait, your video is being made", Toast.LENGTH_SHORT).show(); return }
         if (stage == Stage.SAVED || (filmed() == 0 && stage != Stage.RECORDING)) { finish(); return }
         if (stage == Stage.COUNTDOWN) { ui.removeCallbacks(tick); stage = Stage.READY; show() }
         if (stage == Stage.RECORDING) { discard = true; recording?.stop() }
@@ -300,36 +362,33 @@ open class StoryActivity : ComponentActivity() {
         val ready = stage == Stage.READY
         val has = !done && clips[index] != null
         val total = cfg.optInt("duration", 30)
-        counter.text = if (done) "${filmed()} of ${shots.size} shots filmed" else "Shot ${index + 1} of ${shots.size}"
-        val part = if (stage == Stage.RECORDING && shot != null) (recordedMs / (shot.seconds * 1000 + 1000)).coerceIn(0.0, 1.0) else 0.0
-        progress.progress = if (stage == Stage.JOINING || stage == Stage.SAVED) 1000 else ((minOf(index, shots.size) + part) * 1000 / shots.size).toInt()
+        counter.text = if (done) "${filmed()} of ${shots.size} shots filmed" else "Shot ${index + 1} of ${shots.size}" + if (cfg.optInt("cut") < 0) (if (shot!!.seconds <= 2.0) " \u00b7 Short" else " \u00b7 Long") else ""
+        val part = if (stage == Stage.RECORDING && shot != null) (recordedMs.toDouble() / limitMs).coerceIn(0.0, 1.0) else 0.0
+        progress.progress = if (stage == Stage.SAVED) 1000 else ((minOf(index, shots.size) + part) * 1000 / shots.size).toInt()
 
         line.text = when {
-            stage == Stage.JOINING -> "Putting your story together..."
-            stage == Stage.SAVED -> "Saved to your gallery"
+            stage == Stage.SAVED -> "Making your video"
             done -> "That's your story!"
             else -> shot!!.text
         }
         hint.text = when {
-            stage == Stage.JOINING -> "Keep this screen open"
-            stage == Stage.SAVED -> "Your single clips are there too"
+            stage == Stage.SAVED -> "It saves in the background. You can close this and keep using the app."
             done -> String.format("Your video will be about %.0f s (you chose %d s)", finalSeconds(), total)
-            stage == Stage.RECORDING -> String.format("%s. Recording %.0f of %.0f s", shot!!.move.label, recordedMs / 1000.0, Math.ceil(shot.seconds + 1))
+            stage == Stage.RECORDING -> String.format("%s. Recording %.0f of %.0f s", shot!!.move.label, recordedMs / 1000.0, limitMs / 1000.0) + if (markMs >= 0) ". Moment marked" else ""
             else -> String.format("%s. About %.0f s%s", shot!!.move.label, Math.ceil(shot.seconds + 1), if (has) ". Filmed" else "")
         }
-        guide.move = if (done || stage == Stage.JOINING || stage == Stage.SAVED) null else shot!!.move
+        guide.move = if (done || stage == Stage.SAVED) null else shot!!.move
         big.text = if (stage == Stage.COUNTDOWN) countdown.toString() else ""
 
         mainBtn.text = when {
             stage == Stage.COUNTDOWN -> "Cancel"
             stage == Stage.RECORDING -> "Cancel shot"
-            stage == Stage.SAVED -> "Close"
+            stage == Stage.SAVED -> "Done"
             done -> "Make my video"
             has -> "Retake"
             filmed() == 0 -> "Record"
             else -> "Continue"
         }
-        mainBtn.visibility = if (stage == Stage.JOINING) View.GONE else View.VISIBLE
         mainBtn.isEnabled = when {
             stage == Stage.READY && done -> filmed() > 0
             stage == Stage.READY -> capture != null
@@ -341,7 +400,10 @@ open class StoryActivity : ComponentActivity() {
         visible(skipBtn, ready && (!done || clips.any { it == null }))
         skipBtn.text = if (done) "Film skipped" else if (has) "Keep, next" else "Skip"
         visible(flipBtn, ready && !done)
-        visible(exitBtn, stage != Stage.JOINING && stage != Stage.SAVED)
+        visible(exitBtn, stage != Stage.SAVED)
+        visible(quickBtn, highlights && cfg.optInt("cut") == 0 && ready && !done)
+        visible(markBtn, highlights && cfg.optInt("cut") == 0 && stage == Stage.RECORDING && !quick)
+        visible(cutBtn, highlights && ready && (has || (index > 0 && clips[index - 1] != null)))
     }
 
     // leaving the app drops the shot being filmed; finished shots are kept
@@ -351,11 +413,10 @@ open class StoryActivity : ComponentActivity() {
         if (stage == Stage.COUNTDOWN) { ui.removeCallbacks(tick); stage = Stage.READY; show() }
         if (recording != null) { discard = true; recording?.stop() }
     }
-    override fun onStart() { super.onStart(); Saver.cameraBusy = true }
+    override fun onStart() { super.onStart(); Saver.cameraBusy = stage != Stage.SAVED }
 
     override fun onDestroy() {
         ui.removeCallbacksAndMessages(null)
-        if (stage == Stage.JOINING) joiner?.cancel()
         super.onDestroy()
     }
 }

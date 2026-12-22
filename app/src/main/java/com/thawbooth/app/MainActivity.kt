@@ -12,6 +12,10 @@ import android.os.Bundle
 import android.webkit.JavascriptInterface
 import org.json.JSONObject
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import android.widget.Toast
+import androidx.lifecycle.Lifecycle
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -68,6 +72,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         Saver.listener = { n -> web.evaluateJavascript("window.__saving && window.__saving($n)", null) }
         Saver.kick(this)
+        // a camera screen may still be closing, so look again shortly
+        web.postDelayed({ Saver.kick(this) }, 1500)
     }
 
     override fun onDestroy() {
@@ -75,7 +81,58 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    private var downloading = false
+
+    private fun reactScreen(uri: Uri, cfg: String) = startActivity(Intent(this,
+        if (sideways(cfg)) ReactionLandscapeActivity::class.java else ReactionActivity::class.java).setData(uri).putExtra("cfg", cfg))
+
+    private fun say(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
+
+    /** YouTube and web pages play on screen; a link to a video file is downloaded and used like a gallery video. */
+    private fun openLink(link: String, cfg: String) {
+        if (!link.startsWith("https://")) { say("Please paste a link that starts with https://"); return }
+        val page = Intent(this, LinkReactionActivity::class.java).putExtra("url", link).putExtra("cfg", cfg)
+        if (LinkReactionActivity.youtubeId(link) != null) { startActivity(page); return }
+        if (downloading) { say("Still downloading the last video"); return }
+        downloading = true
+        say("Checking the link...")
+        Thread {
+            val file = File(cacheDir, "react-link.mp4")
+            var isVideo = false
+            var ok = false
+            try {
+                val c = URL(link).openConnection() as HttpURLConnection
+                c.connectTimeout = 15000; c.readTimeout = 30000
+                val type = c.contentType.orEmpty().lowercase()
+                val path = Uri.parse(link).path.orEmpty().lowercase()
+                isVideo = c.responseCode == 200 && (type.startsWith("video/") ||
+                    (type.startsWith("application/octet-stream") && listOf(".mp4", ".mov", ".webm", ".mkv", ".m4v").any { path.endsWith(it) }))
+                if (isVideo) {
+                    runOnUiThread { say("Downloading the video...") }
+                    c.inputStream.use { i -> file.outputStream().use { o -> i.copyTo(o) } }
+                    ok = true
+                }
+                c.disconnect()
+            } catch (e: Exception) { }
+            runOnUiThread {
+                downloading = false
+                val here = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+                when {
+                    !here -> say("Tap Use this link again when you are ready")
+                    ok -> reactScreen(Uri.fromFile(file), cfg)
+                    isVideo -> say("The download failed. Check your connection and storage.")
+                    else -> startActivity(page)
+                }
+            }
+        }.start()
+    }
+
     inner class Bridge {
+        @JavascriptInterface
+        fun reactLink(link: String, cfg: String) {
+            runOnUiThread { openLink(link.trim(), cfg) }
+        }
+
         @JavascriptInterface
         fun vlog(cfg: String) {
             runOnUiThread { startActivity(Intent(this@MainActivity, if (sideways(cfg)) VlogLandscapeActivity::class.java else VlogActivity::class.java).putExtra("cfg", cfg)) }
