@@ -314,9 +314,9 @@ open class CameraActivity : ComponentActivity() {
                 background = GradientDrawable().apply { setColor(if (tall) Color.BLACK else textBg); cornerRadius = dp(10).toFloat() }
             } else {
                 setTextColor(textColor)
-                setPadding(dp(14), dp(6), dp(14), dp(10))
-                maxWidth = (resources.displayMetrics.widthPixels * 0.9f).toInt()
-                background = GradientDrawable().apply { setColor(textBg); cornerRadius = dp(10).toFloat() }
+                setPadding(dp(20), dp(8), dp(20), dp(8))
+                minLines = 2
+                background = GradientDrawable().apply { setColor(textBg) }
             }
         }
         changeFill = View(this).apply { setBackgroundColor(accent); pivotX = 0f; scaleX = 0f }
@@ -326,11 +326,11 @@ open class CameraActivity : ComponentActivity() {
             addView(changeFill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         qBox = FrameLayout(this)
-        qBox.addView(qView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        qBox.addView(qView, FrameLayout.LayoutParams(if (landscape) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         qBox.addView(changeBar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6), Gravity.BOTTOM))
         // upright: a strip around the words, pushed down below the app menus
         if (!landscape) qBox.post {
-            qBox.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+            qBox.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP)
                 .apply { topMargin = (resources.displayMetrics.widthPixels * 0.27f).toInt() }
         }
         if (landscape) root.addView(qBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(16) })

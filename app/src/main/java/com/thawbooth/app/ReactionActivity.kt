@@ -24,7 +24,7 @@ import java.nio.ByteOrder
 
 private const val RVS = "attribute vec2 p; uniform mat4 m; uniform vec2 s; uniform float flip; uniform float rot; varying vec2 v; varying vec2 q; void main(){ gl_Position=vec4(p,0.,1.); q=p; vec2 t=p*.5*s+.5; vec2 c=t-.5; if(rot>.5&&rot<1.5) t=vec2(c.y,-c.x)+.5; else if(rot>1.5) t=vec2(-c.y,c.x)+.5; if(flip>.5) t.y=1.-t.y; v=(m*vec4(t,0.,1.)).xy; }"
 // round > 0 cuts the picture into a circle with a white rim (round is the size of one pixel)
-private const val RFS_CAM = "#extension GL_OES_EGL_image_external : require\nprecision mediump float; uniform samplerExternalOES x; uniform float round; varying vec2 v; varying vec2 q; void main(){ vec4 c=texture2D(x,v); if(round>0.){ float d=length(q); c.rgb=mix(c.rgb,vec3(1.),smoothstep(.93-round,.93+round,d)); c*=1.-smoothstep(1.-2.*round,1.,d); } gl_FragColor=c;  gl_FragColor.rgb = clamp((gl_FragColor.rgb - 0.5) * 1.15 + 0.5, 0.0, 1.0); }"
+private const val RFS_CAM = "#extension GL_OES_EGL_image_external : require\nprecision mediump float; uniform samplerExternalOES x; uniform float round; varying vec2 v; varying vec2 q; void main(){ vec4 c=texture2D(x,v); if(round>0.){ float d=length(q); c.rgb=mix(c.rgb,vec3(1.),smoothstep(.93-round,.93+round,d)); c*=1.-smoothstep(1.-2.*round,1.,d); } gl_FragColor=c;  gl_FragColor.rgb = clamp((gl_FragColor.rgb - 0.5) * 1.06 + 0.5, 0.0, 1.0); }"
 private const val RFS_TXT = "precision mediump float; uniform sampler2D x; varying vec2 v; void main(){ gl_FragColor=texture2D(x,v); }"
 
 /** Rectangle in the saved frame, measured from the bottom left corner as OpenGL does. */

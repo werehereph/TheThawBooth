@@ -123,11 +123,11 @@ class OverlayArt(private val cfg: JSONObject, private val font: Typeface) {
                     val l = layout(text, w * 0.052f, color("textColor", Color.WHITE), inner, a == 0)
                     // three blank lines above the text, so app menus do not cover it
                     val skip = if (h > w) 3f * l.height / l.lineCount else 0f
-                    var tw = 0f
-                    for (i in 0 until l.lineCount) tw = maxOf(tw, l.getLineWidth(i))
-                    val pad = w * 0.03f   // a strip just around the words
-                    c.drawRoundRect(RectF((w - tw) / 2f - pad, skip + w * 0.04f - pad / 2f, (w + tw) / 2f + pad, skip + w * 0.04f + l.height + pad / 2f), pad, pad, boxPaint)
-                    c.save(); c.translate(w * 0.05f, skip + w * 0.04f); l.draw(c); c.restore()
+                    // full width strip, always at least two lines tall; one line sits in the middle
+                    val lineH = l.height.toFloat() / l.lineCount
+                    val boxH = maxOf(l.height.toFloat(), lineH * 2f) + w * 0.03f
+                    c.drawRect(0f, skip, w.toFloat(), skip + boxH, boxPaint)
+                    c.save(); c.translate(w * 0.05f, skip + (boxH - l.height) / 2f); l.draw(c); c.restore()
                 }
                 if (hasFooter) {
                     val l = layout(footer, footerPx(w), Color.WHITE, inner, true)
@@ -244,7 +244,7 @@ class SaveService : Service() {
             if (cfg.optBoolean("mirror")) effects.add(ScaleAndRotateTransformation.Builder().setScale(-1f, 1f).build())
             // sideways video in a tall frame: scale it to fit the width, the rest of the frame stays black
             if (mode == "b") effects.add(androidx.media3.effect.Presentation.createForWidthAndHeight(1080, 1920, androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT))
-            effects.add(androidx.media3.effect.Contrast(0.15f))   // less faded; text is added after, so it is unchanged
+            effects.add(androidx.media3.effect.Contrast(0.06f))   // less faded; text is added after, so it is unchanged
             effects.add(OverlayEffect(ImmutableList.of<TextureOverlay>(overlay)))
             val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(raw)))
                 .setEffects(Effects(emptyList(), effects)).build()

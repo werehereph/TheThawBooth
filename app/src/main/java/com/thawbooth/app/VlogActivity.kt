@@ -21,7 +21,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 private const val VS = "attribute vec2 p; uniform mat4 m; uniform vec2 s; uniform float flip; uniform float rot; varying vec2 v; void main(){ gl_Position=vec4(p,0.,1.); vec2 t=p*.5*s+.5; vec2 c=t-.5; if(rot>.5&&rot<1.5) t=vec2(c.y,-c.x)+.5; else if(rot>1.5) t=vec2(-c.y,c.x)+.5; if(flip>.5) t.y=1.-t.y; v=(m*vec4(t,0.,1.)).xy; }"
-private const val FS_CAM = "#extension GL_OES_EGL_image_external : require\nprecision mediump float; uniform samplerExternalOES x; varying vec2 v; void main(){ gl_FragColor=texture2D(x,v);  gl_FragColor.rgb = clamp((gl_FragColor.rgb - 0.5) * 1.15 + 0.5, 0.0, 1.0); }"
+private const val FS_CAM = "#extension GL_OES_EGL_image_external : require\nprecision mediump float; uniform samplerExternalOES x; varying vec2 v; void main(){ gl_FragColor=texture2D(x,v);  gl_FragColor.rgb = clamp((gl_FragColor.rgb - 0.5) * 1.06 + 0.5, 0.0, 1.0); }"
 private const val FS_TXT = "precision mediump float; uniform sampler2D x; varying vec2 v; void main(){ gl_FragColor=texture2D(x,v); }"
 
 /** Vlogger mode: records until Stop is tapped, saving a new part every 3 minutes. */
