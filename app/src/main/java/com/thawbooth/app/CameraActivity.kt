@@ -233,7 +233,7 @@ open class CameraActivity : ComponentActivity() {
             val qi = turn.question(cards, same, questions.size)
             if (qi != shownQuestion) {
                 shownQuestion = qi
-                if (cards > 1) sounds?.play(dingId, 1f, 1f, 1, 0, 1f)
+                if (cards > 1) sounds?.play(dingId, 0.15f, 0.15f, 1, 0, 1f)
             }
             if (qView.text.toString() != questions[qi]) qView.text = questions[qi]
             val progress = if (cards > 1) changeProgress(elapsed, ph.shown) else null
