@@ -121,8 +121,8 @@ class OverlayArt(private val cfg: JSONObject, private val font: Typeface) {
                 val inner = (w * 0.9f).toInt()
                 if (text.isNotEmpty()) {
                     val l = layout(text, w * 0.052f, color("textColor", Color.WHITE), inner, a == 0)
-                    // three blank lines above the text, so app menus do not cover it
-                    val skip = if (h > w) 3f * l.height / l.lineCount else 0f
+                    // two blank lines above the text, so app menus do not cover it
+                    val skip = if (h > w) 2f * l.height / l.lineCount else 0f
                     // full width strip, always at least two lines tall; one line sits in the middle
                     val lineH = l.height.toFloat() / l.lineCount
                     val boxH = maxOf(l.height.toFloat(), lineH * 2f) + w * 0.03f
