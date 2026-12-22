@@ -44,7 +44,10 @@ open class VlogActivity : ComponentActivity() {
     private var liveTex = 0
     private var texture: SurfaceTexture? = null
     private var crop = floatArrayOf(1f, 1f)
-    private var recorder: VlogRecorder? = null
+    @Volatile private var recorder: VlogRecorder? = null
+    private lateinit var pauseBtn: Button
+    private var pausedMs = 0L
+    private var pausedAt = 0L
     private var provider: ProcessCameraProvider? = null
     private var front = true
     private var startMs = 0L
@@ -100,12 +103,13 @@ open class VlogActivity : ComponentActivity() {
         recordBtn = Button(this).apply { text = cfg.optString("record", "Record"); isEnabled = false }
         val flip = Button(this).apply { text = cfg.optString("flip", "Flip") }
         val close = Button(this).apply { text = cfg.optString("close", "Close") }
+        pauseBtn = Button(this).apply { text = "Pause"; visibility = View.GONE }
         val row = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             if (landscape) {
                 orientation = LinearLayout.VERTICAL
-                for (b in listOf(recordBtn, flip, close)) addView(b, LinearLayout.LayoutParams(-1, -2))
-            } else { addView(close); addView(flip); addView(recordBtn) }
+                for (b in listOf(recordBtn, pauseBtn, flip, close)) addView(b, LinearLayout.LayoutParams(-1, -2))
+            } else { addView(close); addView(flip); addView(pauseBtn); addView(recordBtn) }
         }
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
@@ -136,6 +140,7 @@ open class VlogActivity : ComponentActivity() {
             }
         })
         recordBtn.setOnClickListener { if (recorder == null) startRecording() else stopRecording(false) }
+        pauseBtn.setOnClickListener { togglePause() }
         flip.setOnClickListener { front = !front; bind() }
         close.setOnClickListener { if (recorder == null) finish() else stopRecording(true) }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -244,8 +249,10 @@ open class VlogActivity : ComponentActivity() {
         val turn = if (landscape) when (disp) { 1 -> 1f; 2 -> 2f; else -> 0f } else 0f
         for (target in listOf(screen, encoder)) {
             if (target == EGL14.EGL_NO_SURFACE) continue
-            EGL14.eglMakeCurrent(display, target, target, egl)
             val onScreen = target == screen
+            // while paused nothing is sent to the encoder
+            val at = if (onScreen) 0L else recorder?.let { if (it.paused) null else it.timeInVideo(System.nanoTime()) } ?: continue
+            EGL14.eglMakeCurrent(display, target, target, egl)
             // where the camera picture goes (c*) and where the whole frame with its text goes (f*)
             var cx = 0; var cy = 0; var cw: Int; var ch: Int
             var fx = 0; var fy = 0; val fw: Int; val fh: Int
@@ -267,7 +274,7 @@ open class VlogActivity : ComponentActivity() {
             GLES20.glEnable(GLES20.GL_BLEND)
             GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
             pass(txtProg, GLES20.GL_TEXTURE_2D, if (onScreen) liveTex else txtTex, identity, 1f, 1f, 1f)
-            if (target == encoder) EGLExt.eglPresentationTimeANDROID(display, target, System.nanoTime())
+            if (target == encoder) EGLExt.eglPresentationTimeANDROID(display, target, at)
             EGL14.eglSwapBuffers(display, target)
         }
     }
@@ -277,22 +284,38 @@ open class VlogActivity : ComponentActivity() {
     private val ticker = object : Runnable {
         override fun run() {
             val r = recorder
-            val secs = (SystemClock.elapsedRealtime() - startMs) / 1000
+            val secs = recordedMs() / 1000
             var rate = (VlogRecorder.VIDEO_BPS + VlogRecorder.AUDIO_BPS) / 8L
             if (r != null && secs > 30) rate = maxOf(r.bytes / secs, 1L)
             val left = maxOf(freeBytes(), 0L) / rate / 60
             var line = "${cfg.optString("left", "Storage left")}: ${left / 60} h ${left % 60} min"
-            if (r != null) line = String.format("REC %d:%02d:%02d  |  %s %d\n%s", secs / 3600, secs / 60 % 60, secs % 60, cfg.optString("parts", "Saved parts:"), saved, line)
+            if (r != null) line = String.format("%s %d:%02d:%02d  |  %s %d\n%s", if (r.paused) "PAUSED" else "REC", secs / 3600, secs / 60 % 60, secs % 60, cfg.optString("parts", "Saved parts:"), saved, line)
             status.text = line
             if (r != null && freeBytes() <= 0) stopRecording(false)
             ui.postDelayed(this, 1000)
         }
     }
 
+    /** Recording time so far, not counting pauses. */
+    private fun recordedMs(): Long {
+        val now = SystemClock.elapsedRealtime()
+        return now - startMs - pausedMs - (if (recorder?.paused == true) now - pausedAt else 0L)
+    }
+
+    private fun togglePause() {
+        val r = recorder ?: return
+        if (stopping) return
+        if (r.paused) { pausedMs += SystemClock.elapsedRealtime() - pausedAt; r.resume() }
+        else { pausedAt = SystemClock.elapsedRealtime(); r.pause() }
+        pauseBtn.text = if (r.paused) "Resume" else "Pause"
+        ui.removeCallbacks(ticker); ui.post(ticker)     // shows PAUSED straight away
+    }
+
     private fun startRecording() {
         if (freeBytes() <= 0) { Toast.makeText(this, cfg.optString("full", "Not enough storage"), Toast.LENGTH_LONG).show(); return }
         val r = try { VlogRecorder(applicationContext, outW, outH) { n -> ui.post { saved = n } } } catch (e: Exception) { return }
-        recorder = r; saved = 0; startMs = SystemClock.elapsedRealtime()
+        recorder = r; saved = 0; startMs = SystemClock.elapsedRealtime(); pausedMs = 0L
+        pauseBtn.text = "Pause"; pauseBtn.visibility = View.VISIBLE
         recordBtn.text = cfg.optString("stop", "Stop")
         glHandler.post { encoder = window(r.input) }
     }
@@ -309,7 +332,7 @@ open class VlogActivity : ComponentActivity() {
             Thread {
                 r.stop()
                 ui.post {
-                    recorder = null; stopping = false
+                    recorder = null; stopping = false; pauseBtn.visibility = View.GONE
                     recordBtn.text = cfg.optString("record", "Record"); recordBtn.isEnabled = true
                     if (thenClose) finish()
                 }

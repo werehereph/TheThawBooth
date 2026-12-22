@@ -47,6 +47,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Reaction Video: pick a video from the gallery, then record yourself watching it. */
+    private var reactCfg = "{}"
+    private val reactPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            val screen = if (sideways(reactCfg)) ReactionLandscapeActivity::class.java else ReactionActivity::class.java
+            startActivity(Intent(this, screen).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra("cfg", reactCfg))
+        }
+    }
+
+    // keeps the choices if Android closes this screen while the gallery is open
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("reactCfg", reactCfg)
+    }
+
     private fun sideways(cfg: String) = try { JSONObject(cfg).optString("layout", "p") != "p" } catch (e: Exception) { false }
 
     override fun onResume() {
@@ -64,6 +79,16 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun vlog(cfg: String) {
             runOnUiThread { startActivity(Intent(this@MainActivity, if (sideways(cfg)) VlogLandscapeActivity::class.java else VlogActivity::class.java).putExtra("cfg", cfg)) }
+        }
+
+        @JavascriptInterface
+        fun story(cfg: String) {
+            runOnUiThread { startActivity(Intent(this@MainActivity, if (sideways(cfg)) StoryLandscapeActivity::class.java else StoryActivity::class.java).putExtra("cfg", cfg)) }
+        }
+
+        @JavascriptInterface
+        fun react(cfg: String) {
+            runOnUiThread { reactCfg = cfg; reactPicker.launch("video/*") }
         }
 
         @JavascriptInterface
@@ -103,6 +128,7 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        reactCfg = savedInstanceState?.getString("reactCfg") ?: "{}"
         web = WebView(this)
         web.setBackgroundColor(Color.parseColor("#E9F2F7"))
         setContentView(web)

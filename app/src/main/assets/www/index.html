@@ -76,10 +76,15 @@ body.playing #play{display:block}
 .sw{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
 .sw button{width:36px;height:36px;border-radius:50%;border:2px solid var(--ink);cursor:pointer;padding:0}
 .sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
+#stCat button{flex:1 1 40%}
 .rng{-webkit-appearance:none;appearance:none;width:100%;height:14px;border-radius:99px;border:2px solid var(--ink);margin:8px 0;background:var(--paper)}
 .rng::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
 .rng.hue{background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
 #ovPrev{margin:8px 0;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,#9bb7c9,#e8d3b8 50%,#4a5568);padding:0 0 40px}
+.clrw{position:relative}
+.clrw .field{padding-right:36px}
+.clrx{position:absolute;top:8px;right:8px;width:22px;height:22px;border:0;border-radius:50%;background:var(--ink);color:var(--paper);font:700 14px/22px var(--body);padding:0;cursor:pointer}
+.clrx[hidden]{display:none}
 #ovFoot{text-align:center;color:#fff;font-weight:600;font-family:var(--head);font-size:calc(.55rem*var(--fs,1));text-shadow:0 1px 4px #000;margin-top:14px}
 #ovText{padding:12px 16px;text-align:center;font:600 1.1rem/1.35 var(--head);color:var(--ot);background:var(--obg)}
 h2.pt{font:700 1.4rem var(--head);margin:0 0 4px}
@@ -153,13 +158,34 @@ body.playing .xbtn{display:flex}
   <section id="panelV" hidden>
     <h2 class="pt">Vlogger Mood</h2>
     <label class="lbl" for="vText">Text on top of the video</label>
-    <textarea class="field" id="vText" rows="3" maxlength="120"></textarea>
+    <div class="clrw"><textarea class="field" id="vText" rows="3" maxlength="120"></textarea><button class="clrx" type="button" data-for="vText" aria-label="Clear text" hidden>×</button></div>
     <label class="lbl" for="vHandle">Follow handle</label>
-    <input class="field" id="vHandle" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@yourname">
+    <div class="clrw"><input class="field" id="vHandle" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@yourname"><button class="clrx" type="button" data-for="vHandle" aria-label="Clear handle" hidden>×</button></div>
     <div class="hint2">Saves a new part every 3 minutes while you keep recording. Text colors, handle size and video shape (portrait or landscape) are in Settings.</div>
+    <button class="mini" id="vStory" type="button">Story Mode</button>
+    <div class="hint2">Story Mode directs you shot by shot and joins the clips into one video.</div>
     <button class="mini" id="vOpen" type="button">Open camera</button> <button class="mini" id="vEdit" type="button">Edit a gallery video</button>
     <div class="hint2">Edit: pick a video you already have. Your text goes above it and your handle at the bottom. It is saved as a new video, the original stays.</div>
+    <span class="lbl">Reaction layout</span>
+    <div class="seg" id="reactSeg"><button type="button" data-s="split"></button><button type="button" data-s="pip">Face in a circle</button></div>
+    <button class="mini" id="vReact" type="button">Reaction Video</button>
+    <div class="hint2" id="reactHint"></div>
     <button class="linkbtn" id="vBack" type="button">Back</button>
+  </section>
+
+  <section id="panelStory" hidden>
+    <h2 class="pt">Story Mode</h2>
+    <span class="lbl">Story format</span>
+    <div class="seg" id="stFormat"><button type="button" data-s="montage">Montage</button><button type="button" data-s="highlights">Highlights</button></div>
+    <div class="hint2" id="stFormatHint"></div>
+    <span class="lbl">Final video length</span>
+    <div class="seg" id="stDur"><button type="button" data-s="15">15 s</button><button type="button" data-s="30">30 s</button><button type="button" data-s="60">60 s</button><button type="button" data-s="120">2 min</button><button type="button" data-s="180">3 min</button><button type="button" data-s="custom">Custom</button></div>
+    <input class="field" id="stSecs" type="number" inputmode="numeric" min="10" max="600" placeholder="Seconds, 10 to 600" hidden>
+    <span class="lbl">Story category</span>
+    <div class="seg" id="stCat"><button type="button" data-s="food">Restaurant / Food</button><button type="button" data-s="travel">Places / Travel</button><button type="button" data-s="activity">Amusement Parks / Activities</button><button type="button" data-s="hotel">Hotel / Accommodation</button><button type="button" data-s="event">Events / Celebrations</button><button type="button" data-s="ootd">OOTD / Fashion</button><button type="button" data-s="self">Self / Personal Vlog</button><button type="button" data-s="custom">Custom / Other</button></div>
+    <input class="field" id="stName" maxlength="40" autocomplete="off" placeholder="What are you filming?" hidden>
+    <div class="hint2" id="stPlan"></div>
+    <button class="mini" id="stStart" type="button">Start</button>
   </section>
 
   <section id="panelQ" hidden>
@@ -445,13 +471,13 @@ $('catBack').onclick=()=>show('stepAge');
 window.addEventListener('popstate',leave);
 
 /* ---- menu panels: questions manager + settings ---- */
-const PANELS=['stepAge','stepCat','panelQ','panelC','panelS','panelV'];
+const PANELS=['stepAge','stepCat','panelQ','panelC','panelS','panelV','panelStory'];
 let lastStep='stepAge', mq={lang:lang,age:'kids'};
 let current='stepAge';
 function show(id){
   PANELS.forEach(p=>$(p).hidden=p!==id);
   $('topBack').hidden=id==='stepAge'; current=id;
-  $('menuLinks').hidden=(id==='panelQ'||id==='panelS'||id==='panelC'||id==='panelV');
+  $('menuLinks').hidden=(id==='panelQ'||id==='panelS'||id==='panelC'||id==='panelV'||id==='panelStory');
   $('menu').scrollTop=0;
 }
 function labels(){
@@ -666,7 +692,7 @@ function useHandle(v){ footerText=v; $('footerIn').value=v; $('vHandle').value=v
   input.addEventListener('change',()=>remember(input.value));
   input.addEventListener('blur',()=>setTimeout(()=>{ if(document.activeElement!==input) list.hidden=true },250));   /* wait, so the tap below is not shifted away */
 });
-function goBack(){ show(current==='panelC'?'panelQ':'stepAge') }
+function goBack(){ show(current==='panelC'?'panelQ':current==='panelStory'?'panelV':'stepAge') }
 $('topBack').onclick=goBack;
 /* Android back gesture: go one screen back; false means we are already on the first screen */
 window.__back=()=>{
@@ -680,7 +706,61 @@ if(window.ThawNative){
   $('goV').hidden=false;
   $('introWrap').hidden=false; $('shapeGroup').hidden=false;   /* the intro only exists in the app's native camera */
 }
-$('goV').onclick=()=>{ $('vText').value=LS.get('thaw.vtext',''); $('vHandle').value=footerText; show('panelV') };
+/* small x in the corner of the text and handle fields: erases at once (the handle dropdown still lists earlier handles) */
+document.querySelectorAll('.clrx').forEach(btn=>{
+  const input=$(btn.dataset.for);
+  const sync=()=>{ btn.hidden=!input.value };
+  btn.addEventListener('pointerdown',e=>e.preventDefault());   /* keep the keyboard open */
+  btn.onclick=()=>{ input.value=''; input.dispatchEvent(new Event('input')); sync(); input.focus() };
+  input.addEventListener('input',sync);
+});
+/* every time Vlogger Mood is opened both fields start empty */
+$('goV').onclick=()=>{
+  LS.set('thaw.vtext','');
+  $('vText').value=''; useHandle('');
+  $('vText').dispatchEvent(new Event('input')); $('vHandle').dispatchEvent(new Event('input'));
+  renderReact();
+  show('panelV');
+};
+/* ---- story mode setup ---- */
+const ST=Object.assign({format:'montage',dur:'30',secs:'',cat:'food',name:''},LS.get('thaw.story',null)||{});
+/* same shot counts as StoryPlan.kt */
+const stTarget=()=>Math.min(600,Math.max(10,Math.round(+(ST.dur==='custom'?ST.secs:ST.dur))||30));
+function renderStory(){
+  [['stFormat',ST.format],['stDur',ST.dur],['stCat',ST.cat]].forEach(([id,v])=>document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===v))));
+  const hi=ST.format==='highlights', t=stTarget();
+  const n=hi?Math.min(18,Math.max(3,Math.round(t/6))):Math.min(30,Math.max(4,Math.round(t/3)));
+  $('stFormatHint').textContent=hi?'Fewer, longer shots of the most memorable moments.':'Many quick, good-looking shots joined together.';
+  $('stSecs').hidden=ST.dur!=='custom'; $('stName').hidden=ST.cat!=='custom';
+  $('stPlan').textContent=n+' shots of about '+Math.round(t/n)+' seconds each make a '+t+' second video.';
+}
+[['stFormat','format'],['stDur','dur'],['stCat','cat']].forEach(([id,key])=>document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{ ST[key]=b.dataset.s; LS.set('thaw.story',ST); renderStory() }));
+$('stSecs').value=ST.secs; $('stName').value=ST.name;
+$('stSecs').oninput=e=>{ ST.secs=e.target.value; LS.set('thaw.story',ST); renderStory() };
+$('stName').oninput=e=>{ ST.name=e.target.value; LS.set('thaw.story',ST) };
+$('vStory').onclick=()=>{ renderStory(); show('panelStory') };
+$('stStart').onclick=()=>{
+  useHandle($('vHandle').value.trim()); remember(footerText);
+  window.ThawNative.story(JSON.stringify({format:ST.format,duration:stTarget(),category:ST.cat,customName:ST.name,text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,footerSize:FS,layout:layoutCode()}));
+};
+/* ---- reaction video: the layout is remembered separately for upright and sideways ---- */
+const reactKey=()=>ORIENT==='l'?'thaw.reactL':'thaw.reactP';
+const reactPick=()=>LS.get(reactKey(), ORIENT==='l'?'pip':'split');   /* sideways starts with the normal 16:9, the easiest to post */
+function renderReact(){
+  const wide=ORIENT==='l', pick=reactPick();
+  document.querySelectorAll('#reactSeg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===pick)));
+  document.querySelector('#reactSeg [data-s=split]').textContent=wide?'Side by side':'Stacked';
+  const where=pick==='pip'
+    ?'The video fills the screen and your face sits in a small circle.'+(wide?' Saves as a normal 16:9 video.':'')
+    :wide?'Video on the left, your face on the right. Saves as a very wide 32:9 video.':'Video on top, your face underneath.';
+  $('reactHint').textContent=where+' Pick a video from your gallery, then tap Record. Use headphones to avoid echo. Your text and handle are added, and you can tap the screen to pause the video.';
+}
+document.querySelectorAll('#reactSeg button').forEach(b=>b.onclick=()=>{ LS.set(reactKey(),b.dataset.s); renderReact() });
+$('vReact').onclick=()=>{
+  LS.set('thaw.vtext',$('vText').value);
+  useHandle($('vHandle').value.trim()); remember(footerText);
+  window.ThawNative.react(JSON.stringify({text:$('vText').value,footer:followText(),textColor:OV.ot,bgColor:OV.bg,bgOpacity:OV.op,footerSize:FS,layout:ORIENT==='l'?'w':'p',react:reactPick()}));
+};
 $('vBack').onclick=()=>show('stepAge');
 $('vOpen').onclick=()=>{
   LS.set('thaw.vtext',$('vText').value);

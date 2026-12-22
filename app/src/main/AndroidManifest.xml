@@ -51,6 +51,33 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:theme="@style/CamTheme" />
 
+        <activity
+            android:name=".ReactionActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/CamTheme" />
+
+        <activity
+            android:name=".ReactionLandscapeActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:theme="@style/CamTheme" />
+
+        <activity
+            android:name=".StoryActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:theme="@style/CamTheme" />
+
+        <activity
+            android:name=".StoryLandscapeActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:theme="@style/CamTheme" />
+
         <service
             android:name=".SaveService"
             android:exported="false"

@@ -12,7 +12,13 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** Encodes continuously and only swaps the output file, so no frames are lost between parts. */
-class VlogRecorder(private val context: Context, private val w: Int, private val h: Int, private val onSaved: (Int) -> Unit) {
+class VlogRecorder(
+    private val context: Context, private val w: Int, private val h: Int,
+    private val prefix: String = "ThawVlog",
+    bitrate: Int = VIDEO_BPS,
+    private val mix: ((ByteArray, Int, Long) -> Unit)? = null,   // may add sound to the microphone audio before it is encoded
+    private val onSaved: (Int) -> Unit,
+) {
     companion object {
         const val VIDEO_BPS = 14_000_000; const val AUDIO_BPS = 128_000
         const val PART_US = 180_000_000L
@@ -34,12 +40,13 @@ class VlogRecorder(private val context: Context, private val w: Int, private val
     @Volatile var bytes = 0L
         private set
     val input: Surface
+    private val pauses = ArrayList<LongArray>()     // start and end of each pause on the System.nanoTime clock
     private val audioThread: Thread
 
     init {
         val f = MediaFormat.createVideoFormat("video/avc", w, h).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(MediaFormat.KEY_BIT_RATE, VIDEO_BPS)
+            setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
             setInteger(MediaFormat.KEY_FRAME_RATE, 30)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
@@ -54,10 +61,28 @@ class VlogRecorder(private val context: Context, private val w: Int, private val
             override fun onError(codec: MediaCodec, e: MediaCodec.CodecException) { videoDone.countDown() }
             override fun onOutputFormatChanged(codec: MediaCodec, format: MediaFormat) { synchronized(this@VlogRecorder) { vFormat = format } }
         }, Handler(thread.looper))
-        video.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        try { video.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE) }
+        catch (e: Exception) { video.release(); thread.quitSafely(); closer.shutdown(); throw e }   // size not supported
         input = video.createInputSurface()
         video.start()
         audioThread = Thread { recordAudio() }.apply { start() }
+    }
+
+    val paused: Boolean get() = synchronized(pauses) { pauses.lastOrNull()?.get(1) == Long.MAX_VALUE }
+
+    fun pause() = synchronized(pauses) { if (!paused) pauses.add(longArrayOf(System.nanoTime(), Long.MAX_VALUE)); Unit }
+
+    fun resume() = synchronized(pauses) { if (paused) pauses.last()[1] = System.nanoTime() }
+
+    /** Moves a capture time back by the pauses before it, so the saved video has no gap. Null if it fell inside a pause. */
+    fun timeInVideo(ns: Long): Long? = synchronized(pauses) {
+        var skipped = 0L
+        for ((start, end) in pauses) {
+            if (ns < start) break
+            if (ns < end) return null
+            skipped += end - start
+        }
+        ns - skipped
     }
 
     @SuppressLint("MissingPermission")
@@ -78,7 +103,9 @@ class VlogRecorder(private val context: Context, private val w: Int, private val
         var last = 0L
         var ended = false
         while (true) {
-            if (!ended) {
+            if (!ended && paused && running) {
+                frames += maxOf(mic.read(pcm, 0, pcm.size), 0) / 2     // keep the microphone drained, record nothing
+            } else if (!ended) {
                 val i = enc.dequeueInputBuffer(10_000)
                 if (i >= 0) {
                     val stop = !running
@@ -86,10 +113,13 @@ class VlogRecorder(private val context: Context, private val w: Int, private val
                     val ns = if (mic.getTimestamp(ts, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS)
                         ts.nanoTime + (frames - ts.framePosition) * 1_000_000_000L / RATE
                     else System.nanoTime() - n / 2 * 1_000_000_000L / RATE
-                    last = maxOf(last + 1, ns / 1000)
                     frames += n / 2
-                    enc.getInputBuffer(i)!!.put(pcm, 0, n)
-                    enc.queueInputBuffer(i, 0, n, last, if (stop) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
+                    val at = timeInVideo(ns)                       // null while paused: that sound is left out
+                    val size = if (at == null) 0 else n
+                    if (at != null) last = maxOf(last + 1, at / 1000)
+                    if (size > 0) mix?.invoke(pcm, size, ns)
+                    enc.getInputBuffer(i)!!.put(pcm, 0, size)
+                    enc.queueInputBuffer(i, 0, size, last, if (stop) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
                     ended = stop
                 }
             }
@@ -104,8 +134,11 @@ class VlogRecorder(private val context: Context, private val w: Int, private val
         mic.stop(); mic.release(); enc.stop(); enc.release()
     }
 
+    /** True once the first frame is in the file. */
+    val writing: Boolean @Synchronized get() = current != null
+
     private fun open(startUs: Long): Part? = try {
-        val uri = Saver.newVideo(context, "ThawVlog-$stamp-part${++count}")!!
+        val uri = Saver.newVideo(context, "$prefix-$stamp-part${++count}")!!
         val fd = context.contentResolver.openFileDescriptor(uri, "rw")!!
         val mux = MediaMuxer(fd.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         val v = mux.addTrack(vFormat!!)
